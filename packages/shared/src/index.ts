@@ -1,4 +1,6 @@
 export * from './allocate';
 export * from './bps';
 export * from './errors';
+export * from './machines';
 export * from './money';
+export * from './state-machine';
