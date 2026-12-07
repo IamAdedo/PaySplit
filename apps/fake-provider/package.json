@@ -1,0 +1,15 @@
+{
+  "name": "@paysplit/fake-provider",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Simulated Paystack, KYC and bank-feed server with signed webhooks and failure injection",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@paysplit/config": "workspace:*"
+  }
+}

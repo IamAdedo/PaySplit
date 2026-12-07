@@ -1,0 +1,15 @@
+{
+  "name": "@paysplit/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "NestJS (Fastify) REST API and webhook receivers",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@paysplit/config": "workspace:*"
+  }
+}

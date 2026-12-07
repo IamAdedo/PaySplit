@@ -1,0 +1,15 @@
+{
+  "name": "@paysplit/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "BullMQ job processors: scheduler, cycle executor, retries, reconciliation",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@paysplit/config": "workspace:*"
+  }
+}

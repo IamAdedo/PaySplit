@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+pnpm-lock.yaml
+next-env.d.ts
+
+# Pre-existing product documents, kept as authored
+AGENTS.md
+README.md
+PaySplit-PRD-v0.md
+PaySplit-PRD-v1.md

@@ -1,0 +1,15 @@
+{
+  "name": "@paysplit/ledger",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Double-entry ledger posting helpers and balance assertions",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@paysplit/config": "workspace:*"
+  }
+}
