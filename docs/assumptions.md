@@ -48,3 +48,42 @@ The default remains 10,000 kobo (NGN 100).
 **Area:** PRD §6.2, algorithm step 5
 `totalDebitKobo` includes `debitFeeKobo` only when `totalPayoutKobo > 0`,
 exactly as specified; a cycle with nothing funded never debits the debit fee.
+
+## A-007 — Enum-like columns are text, validated in the domain layer
+
+**Area:** PRD §8 (database schema)
+Status and kind columns (`status`, `kind`, `tier`, `on_shortfall`, ...) are
+stored as `text`. Their allowed value sets are defined by the state machines
+and Zod schemas in `packages/shared` (T1.5, T2.5) rather than PostgreSQL enums,
+so state-machine changes do not require destructive enum migrations.
+
+## A-008 — Ledger append-only privileges target PUBLIC
+
+**Area:** PRD §8, "Ledger tables allow INSERT only for the application role"
+The guard migration revokes `UPDATE`/`DELETE` on the ledger tables from
+`PUBLIC`. Locally the app connects as the database owner (superuser in the
+compose container), which can bypass grants; the deferred zero-sum trigger is
+the invariant enforced in every environment. Production must connect as a
+non-owner application role for the revokes to be effective.
+
+## A-009 — Integration tests use a migrated `paysplit_test` database
+
+**Area:** AGENTS.md §3 (integration test verification), PRD §14.2
+`test:int` creates (if missing) and migrates a dedicated `paysplit_test`
+database on the compose Postgres through a Vitest `globalSetup`, instead of
+starting Testcontainers per run. `TEST_DATABASE_URL` can point at any Postgres
+(e.g. a Testcontainers or CI service instance), so the suite is portable.
+
+## A-010 — UUIDv7 ids are generated client-side
+
+**Area:** PRD §8 ("All primary keys are UUIDv7")
+Prisma's `uuid(7)` default generates ids in the client, not the database, so
+raw SQL inserts must supply ids explicitly. The format is still UUIDv7.
+
+## A-011 — Columns for tables not detailed in the PRD
+
+**Area:** PRD §8 (`notifications`, `audit_log`, `detection_log`, `admin_users`)
+These tables had no column list in the canonical PRD; they were given minimal
+columns from PRD v0 §10 plus `created_at` timestamps (and `updated_at` where
+rows are mutable). `idempotency_keys` uses a composite `(scope, key)` primary
+key because the PRD lists no surrogate id.
