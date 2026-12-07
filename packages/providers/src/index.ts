@@ -1,1 +1,3 @@
-export const PACKAGE_NAME = '@paysplit/providers';
+export * from './interfaces';
+export * from './types';
+export * from './webhooks';

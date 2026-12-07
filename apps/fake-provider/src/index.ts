@@ -1,1 +1,1 @@
-export const PACKAGE_NAME = '@paysplit/fake-provider';
+export { buildApp } from './app';

@@ -11,5 +11,9 @@
   },
   "devDependencies": {
     "@paysplit/config": "workspace:*"
+  },
+  "dependencies": {
+    "@paysplit/providers": "workspace:*",
+    "fastify": "^5.12.8"
   }
 }

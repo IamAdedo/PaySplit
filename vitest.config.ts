@@ -6,6 +6,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@paysplit/shared': fileURLToPath(new URL('./packages/shared/src/index.ts', import.meta.url)),
+      '@paysplit/providers': fileURLToPath(
+        new URL('./packages/providers/src/index.ts', import.meta.url),
+      ),
     },
   },
   test: {
