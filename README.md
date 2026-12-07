@@ -41,7 +41,7 @@ On payday, PaySplit:
 ## 2. Monorepo Structure
 
 ```text
-paysplit/
+PaySplit/
 ├── apps/
 │   ├── web/              # Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, TanStack Query
 │   ├── api/              # NestJS (Fastify adapter), REST API + OpenAPI, Zod validation, Prisma
@@ -75,8 +75,8 @@ Ensure the following tools are installed locally:
 ### Step 1: Clone and Install Dependencies
 
 ```bash
-git clone <repository-url> paysplit
-cd paysplit
+git clone github.com/IamAdedo/PaySplit
+cd PaySplit
 pnpm install
 ```
 
