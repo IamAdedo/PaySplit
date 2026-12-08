@@ -145,4 +145,79 @@ export const api = {
     }),
   plan: (accessToken: string) =>
     request<{ data: { id: string; version: number; status: string } }>('/plan', { accessToken }),
+  destinations: (accessToken: string) =>
+    request<{ data: Destination[] }>('/destinations', { accessToken }),
+  createDestination: (
+    accessToken: string,
+    body: { kind: 'person' | 'savings'; label: string; bankCode: string; accountNumber: string },
+  ) =>
+    request<{ data: { id: string; accountName: string; requiresConfirmation: boolean } }>(
+      '/destinations',
+      { method: 'POST', body, accessToken },
+    ),
+  confirmDestination: (accessToken: string, id: string) =>
+    request<{ data: Destination }>(`/destinations/${id}/confirm`, { method: 'POST', accessToken }),
+  deleteDestination: (accessToken: string, id: string) =>
+    request<void>(`/destinations/${id}`, { method: 'DELETE', accessToken }),
+  preview: (
+    accessToken: string,
+    body: { incomeKobo: number; keepMinimumKobo?: number; rules?: PlanRulePayload[] },
+  ) =>
+    request<{ data: AllocationPreview }>('/plan/preview', {
+      method: 'POST',
+      body,
+      accessToken,
+    }),
+  savePlan: (accessToken: string, body: PlanPayload) =>
+    request<{ data: { id: string; version: number; status: string } }>('/plan', {
+      method: 'PUT',
+      body,
+      accessToken,
+    }),
+  activatePlan: (accessToken: string) =>
+    request<{ data: { id: string; status: string } }>('/plan/activate', {
+      method: 'POST',
+      accessToken,
+    }),
+};
+
+export type Destination = {
+  id: string;
+  kind: string;
+  label: string;
+  bankCode: string;
+  accountName: string;
+  confirmedAt: string | null;
+};
+
+export type PlanRulePayload = {
+  destinationId: string;
+  kind: 'percent' | 'fixed';
+  value: number;
+  priority: number;
+  onShortfall: 'reduce' | 'skip';
+};
+
+export type PlanPayload = {
+  paydayDay: number;
+  windowDays: number;
+  expectedKobo: number;
+  keepMinimumKobo: number;
+  cancelWindowMinutes: number;
+  rules: PlanRulePayload[];
+};
+
+export type AllocationPreview = {
+  lines: Array<{
+    ruleId: string;
+    destinationId: string;
+    desiredKobo: number;
+    payoutKobo: number;
+    feeKobo: number;
+    status: string;
+  }>;
+  totalPayoutKobo: number;
+  totalFeesKobo: number;
+  totalDebitKobo: number;
+  remainderKobo: number;
 };

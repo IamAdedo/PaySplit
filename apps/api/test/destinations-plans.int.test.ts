@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { allocate } from '@paysplit/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { api, createTestContext, destroyTestContext, onboard, resetTestState } from './test-app';
@@ -351,6 +352,58 @@ describe('plans (C2-C5)', () => {
       where: { user: { email: 'sola@example.test' } },
     });
     expect(plans).toBe(1);
+  });
+
+  it('previews unsaved draft rules without persisting them', async () => {
+    const tokens = await onboard(context.fastify);
+    const destination = await createConfirmedDestination(tokens);
+    const draftRules = [
+      { destinationId: destination.id, kind: 'percent' as const, value: 1000, priority: 1 },
+      { destinationId: destination.id, kind: 'fixed' as const, value: 20_000_000, priority: 2 },
+    ];
+
+    const preview = await api<{ data: ReturnType<typeof allocate> }>(
+      context.fastify,
+      'POST',
+      '/plan/preview',
+      { incomeKobo: 35_000_000, keepMinimumKobo: 5_000_000, rules: draftRules },
+      tokens.accessToken,
+    );
+    expect(preview.status).toBe(200);
+
+    const expected = allocate({
+      incomeKobo: 35_000_000,
+      keepMinimumKobo: 5_000_000,
+      feeFor: () => 0,
+      debitFeeKobo: 0,
+      rules: draftRules.map((rule, index) => ({
+        id: `draft-${index}`,
+        kind: rule.kind,
+        value: rule.value,
+        priority: rule.priority,
+        destinationId: rule.destinationId,
+        onShortfall: 'reduce',
+        createdAt: '1970-01-01T00:00:00.000Z',
+      })),
+    });
+    expect(preview.body.data).toEqual(expected);
+    expect(await context.prisma.plan.count()).toBe(0);
+  });
+
+  it('rejects invalid draft rules in preview', async () => {
+    const tokens = await onboard(context.fastify);
+    const destination = await createConfirmedDestination(tokens);
+    const response = await api(
+      context.fastify,
+      'POST',
+      '/plan/preview',
+      {
+        incomeKobo: 1_000_000,
+        rules: [{ destinationId: destination.id, kind: 'percent', value: 10_001, priority: 1 }],
+      },
+      tokens.accessToken,
+    );
+    expect(response.status).toBe(400);
   });
 
   it('rejects invalid rule sets (C2, C3)', async () => {

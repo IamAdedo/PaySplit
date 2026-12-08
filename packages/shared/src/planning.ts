@@ -33,6 +33,8 @@ export type PlanUpsertInput = z.infer<typeof planUpsertSchema>;
 
 export const planPreviewSchema = z.object({
   incomeKobo: z.number().int().min(0),
+  keepMinimumKobo: z.number().int().min(0).optional(),
+  rules: z.array(planRuleSchema).max(10).optional(),
 });
 
 export type PlanPreviewInput = z.infer<typeof planPreviewSchema>;

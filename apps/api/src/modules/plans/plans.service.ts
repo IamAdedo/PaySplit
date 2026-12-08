@@ -6,7 +6,7 @@
   NotFoundException,
 } from '@nestjs/common';
 import type { Plan, Rule as PrismaRule } from '@prisma/client';
-import { allocate, applyBps } from '@paysplit/shared';
+import { allocate, applyBps, MoneyError } from '@paysplit/shared';
 import type { PlanPreviewInput, PlanUpsertInput } from '@paysplit/shared';
 
 import { PrismaService } from '../../prisma.service';
@@ -118,15 +118,21 @@ export class PlansService {
   /** Runs the production allocation engine on a sample salary without mutating state (C4). */
   async preview(userId: string, input: PlanPreviewInput): Promise<ReturnType<typeof allocate>> {
     const plan = await this.current(userId);
-    if (!plan) {
+    if (!plan && !input.rules) {
       throw new NotFoundException('no plan');
     }
-    return allocate({
-      incomeKobo: input.incomeKobo,
-      keepMinimumKobo: Number(plan.keepMinimumKobo),
-      feeFor: () => 0,
-      debitFeeKobo: 0,
-      rules: plan.rules.map((rule) => ({
+
+    const rules =
+      input.rules?.map((rule, index) => ({
+        id: `draft-${index}`,
+        kind: rule.kind,
+        value: rule.value,
+        priority: rule.priority,
+        destinationId: rule.destinationId,
+        onShortfall: rule.onShortfall,
+        createdAt: '1970-01-01T00:00:00.000Z',
+      })) ??
+      plan!.rules.map((rule) => ({
         id: rule.id,
         kind: rule.kind as 'percent' | 'fixed',
         value: Number(rule.value),
@@ -134,8 +140,22 @@ export class PlansService {
         destinationId: rule.destinationId,
         onShortfall: rule.onShortfall as 'reduce' | 'skip',
         createdAt: rule.createdAt.toISOString(),
-      })),
-    });
+      }));
+
+    try {
+      return allocate({
+        incomeKobo: input.incomeKobo,
+        keepMinimumKobo: input.keepMinimumKobo ?? Number(plan?.keepMinimumKobo ?? 0n),
+        feeFor: () => 0,
+        debitFeeKobo: 0,
+        rules,
+      });
+    } catch (error) {
+      if (error instanceof MoneyError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
   }
 
   async activate(userId: string): Promise<PlanView> {
