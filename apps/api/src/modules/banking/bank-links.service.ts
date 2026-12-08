@@ -1,8 +1,8 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+﻿import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Bank, PaymentProvider } from '@paysplit/providers';
 import type { BankLinkCreateInput } from '@paysplit/shared';
 
-import { FieldEncryptionService } from '../../common/field-encryption.service';
+import { FieldEncryption } from '@paysplit/shared';
 import { TtlCache } from '../../common/ttl-cache';
 import { PrismaService } from '../../prisma.service';
 import { PAYMENT_PROVIDER } from '../providers/providers.module';
@@ -16,7 +16,7 @@ export class BankLinksService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PAYMENT_PROVIDER) private readonly payment: PaymentProvider,
-    @Inject(FieldEncryptionService) private readonly encryption: FieldEncryptionService,
+    @Inject(FieldEncryption) private readonly encryption: FieldEncryption,
   ) {}
 
   async listBanks(): Promise<Bank[]> {

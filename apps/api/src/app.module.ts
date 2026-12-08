@@ -4,6 +4,7 @@ import { CommonModule } from './common/common.module';
 import { HealthController } from './health.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { BankingModule } from './modules/banking/banking.module';
+import { CyclesModule } from './modules/cycles/cycles.module';
 import { DestinationsModule } from './modules/destinations/destinations.module';
 import { KycModule } from './modules/kyc/kyc.module';
 import { MandatesModule } from './modules/mandates/mandates.module';
@@ -23,6 +24,7 @@ import { PrismaModule } from './prisma.module';
     MandatesModule,
     DestinationsModule,
     PlansModule,
+    CyclesModule,
     WebhooksModule,
   ],
   controllers: [HealthController],

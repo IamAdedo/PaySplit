@@ -1,3 +1,4 @@
+export * from './http/bank-data';
 export * from './http/kyc';
 export * from './http/payment';
 export * from './interfaces';

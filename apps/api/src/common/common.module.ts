@@ -1,10 +1,15 @@
 import { Global, Module } from '@nestjs/common';
-
-import { FieldEncryptionService } from './field-encryption.service';
+import { FieldEncryption } from '@paysplit/shared';
 
 @Global()
 @Module({
-  providers: [FieldEncryptionService],
-  exports: [FieldEncryptionService],
+  providers: [
+    {
+      provide: FieldEncryption,
+      useFactory: (): FieldEncryption =>
+        new FieldEncryption(process.env.FIELD_ENCRYPTION_KEY ?? ''),
+    },
+  ],
+  exports: [FieldEncryption],
 })
 export class CommonModule {}

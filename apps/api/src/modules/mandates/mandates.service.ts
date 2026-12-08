@@ -1,14 +1,14 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+﻿import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Mandate } from '@prisma/client';
 import type { PaymentProvider } from '@paysplit/providers';
 import {
   CYCLE_TERMINAL_STATES,
+  FieldEncryption,
   FIRST_DEBIT_DELAY_MS,
   isMandateDebitAllowed,
 } from '@paysplit/shared';
 import type { AddressInput, MandateState } from '@paysplit/shared';
 
-import { FieldEncryptionService } from '../../common/field-encryption.service';
 import { PrismaService } from '../../prisma.service';
 import { PAYMENT_PROVIDER } from '../providers/providers.module';
 
@@ -17,7 +17,7 @@ export class MandatesService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PAYMENT_PROVIDER) private readonly payment: PaymentProvider,
-    @Inject(FieldEncryptionService) private readonly encryption: FieldEncryptionService,
+    @Inject(FieldEncryption) private readonly encryption: FieldEncryption,
   ) {}
 
   async createMandate(

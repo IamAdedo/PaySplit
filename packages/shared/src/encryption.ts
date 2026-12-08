@@ -1,24 +1,20 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
-import { Injectable } from '@nestjs/common';
-
 const ALGORITHM = 'aes-256-gcm';
 const VERSION = 'v1';
 const IV_BYTES = 12;
 
 /**
- * Application-level field encryption for sensitive columns (`*_enc`), using
- * AES-256-GCM with a key derived from `FIELD_ENCRYPTION_KEY` (S4). Key rotation
- * and a secrets manager are part of T4.1.
+ * Application-level field encryption for sensitive columns (`*_enc`) using
+ * AES-256-GCM. The caller supplies the secret (from the secrets manager); this
+ * module performs no I/O. Format: `v1:<iv>:<tag>:<ciphertext>` (base64 parts).
  */
-@Injectable()
-export class FieldEncryptionService {
+export class FieldEncryption {
   private readonly key: Buffer;
 
-  constructor() {
-    const secret = process.env.FIELD_ENCRYPTION_KEY;
+  constructor(secret: string) {
     if (!secret) {
-      throw new Error('FIELD_ENCRYPTION_KEY is required');
+      throw new Error('FieldEncryption requires a non-empty secret');
     }
     this.key = createHash('sha256').update(secret).digest();
   }

@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+﻿import { createHmac } from 'node:crypto';
 
 import {
   BadRequestException,
@@ -9,9 +9,9 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PaymentProvider } from '@paysplit/providers';
+import { FieldEncryption } from '@paysplit/shared';
 import type { DestinationCreateInput } from '@paysplit/shared';
 
-import { FieldEncryptionService } from '../../common/field-encryption.service';
 import { PrismaService } from '../../prisma.service';
 import { PAYMENT_PROVIDER } from '../providers/providers.module';
 
@@ -31,7 +31,7 @@ export class DestinationsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PAYMENT_PROVIDER) private readonly payment: PaymentProvider,
-    @Inject(FieldEncryptionService) private readonly encryption: FieldEncryptionService,
+    @Inject(FieldEncryption) private readonly encryption: FieldEncryption,
   ) {}
 
   async create(

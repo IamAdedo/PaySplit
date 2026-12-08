@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { destinationCreateSchema, planPreviewSchema, planUpsertSchema } from './index';
+import {
+  destinationCreateSchema,
+  planPreviewSchema,
+  planUpsertSchema,
+  runNowSchema,
+} from './index';
 
 describe('planning schemas', () => {
   const validPlan = {
@@ -89,5 +94,12 @@ describe('planning schemas', () => {
     expect(planPreviewSchema.safeParse({ incomeKobo: 0 }).success).toBe(true);
     expect(planPreviewSchema.safeParse({ incomeKobo: -1 }).success).toBe(false);
     expect(planPreviewSchema.safeParse({ incomeKobo: 1.5 }).success).toBe(false);
+  });
+
+  it('validates the run-now payload', () => {
+    expect(runNowSchema.safeParse({}).success).toBe(true);
+    expect(runNowSchema.safeParse({ incomeKobo: 60_000_000 }).success).toBe(true);
+    expect(runNowSchema.safeParse({ incomeKobo: -1 }).success).toBe(false);
+    expect(runNowSchema.safeParse({ incomeKobo: 1.5 }).success).toBe(false);
   });
 });

@@ -79,6 +79,21 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/__admin/webhooks', async () => ({ status: true, data: state.webhooks }));
 
+  app.post('/__admin/transfer/status', async (request, reply) => {
+    const body = request.body as { reference?: string; status?: 'pending' | 'success' | 'failed' };
+    const transfer = body.reference
+      ? state.transfers.get(body.reference)
+      : [...state.transfers.values()].at(-1);
+    if (!transfer) {
+      return reply.code(404).send({ status: false, message: 'transfer not found' });
+    }
+    if (!body.status) {
+      return reply.code(400).send({ status: false, message: 'status is required' });
+    }
+    transfer.status = body.status;
+    return { status: true };
+  });
+
   app.post('/__admin/mandate/events', async (request, reply) => {
     const body = request.body as {
       event?: 'created' | 'active' | 'failed';

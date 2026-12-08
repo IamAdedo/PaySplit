@@ -36,3 +36,9 @@ export const planPreviewSchema = z.object({
 });
 
 export type PlanPreviewInput = z.infer<typeof planPreviewSchema>;
+
+export const runNowSchema = z.object({
+  incomeKobo: z.number().int().min(0).optional(),
+});
+
+export type RunNowInput = z.infer<typeof runNowSchema>;
