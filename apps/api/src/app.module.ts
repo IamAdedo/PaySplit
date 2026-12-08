@@ -9,6 +9,7 @@ import { KycModule } from './modules/kyc/kyc.module';
 import { MandatesModule } from './modules/mandates/mandates.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { ProvidersModule } from './modules/providers/providers.module';
+import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { PrismaModule } from './prisma.module';
 
 @Module({
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma.module';
     MandatesModule,
     DestinationsModule,
     PlansModule,
+    WebhooksModule,
   ],
   controllers: [HealthController],
 })

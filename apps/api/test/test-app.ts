@@ -39,6 +39,8 @@ export async function createTestContext(): Promise<TestContext> {
   process.env.DATABASE_URL = TEST_DATABASE_URL;
   process.env.JWT_ACCESS_SECRET = 'test-access-secret';
   process.env.FIELD_ENCRYPTION_KEY = 'test-field-encryption-key';
+  process.env.PAYSTACK_WEBHOOK_SIGNING_SECRET = 'test-paystack-webhook-secret';
+  process.env.MONO_WEBHOOK_SECRET = 'test-mono-webhook-secret';
 
   const fakeProvider = buildFakeProvider();
   await fakeProvider.listen({ port: 0, host: '127.0.0.1' });
@@ -50,7 +52,9 @@ export async function createTestContext(): Promise<TestContext> {
     .useValue(() => OTP)
     .compile();
 
-  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
+    rawBody: true,
+  });
   app.setGlobalPrefix('v1');
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
@@ -69,10 +73,12 @@ export async function destroyTestContext(context: TestContext): Promise<void> {
   await context.fakeProvider.close();
 }
 
-/** Truncates user data and resets the fake provider and rate limiter. */
+/** Truncates user data and provider events, and resets the fake provider and rate limiter. */
 export async function resetTestState(context: TestContext): Promise<void> {
   context.limiter.reset();
-  await context.prisma.$executeRawUnsafe('TRUNCATE TABLE "users" CASCADE');
+  await context.prisma.$executeRawUnsafe(
+    'TRUNCATE TABLE "users", "provider_events", "idempotency_keys", "admin_users" CASCADE',
+  );
   await context.fakeProvider.inject({ method: 'POST', url: '/__admin/reset' });
 }
 
