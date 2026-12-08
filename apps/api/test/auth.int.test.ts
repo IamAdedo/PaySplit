@@ -85,6 +85,12 @@ describe('signup (A1)', () => {
     expect(response.status).toBe(400);
   });
 
+  it('sets security headers (S12)', async () => {
+    const response = await context.fastify.inject({ method: 'GET', url: '/v1/health' });
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['content-security-policy']).toContain("default-src 'none'");
+  });
+
   it('delivers the signup OTP to email and SMS through the notification adapters', async () => {
     await signup();
 

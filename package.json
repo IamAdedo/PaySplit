@@ -17,6 +17,7 @@
     "test:cov": "vitest run --coverage",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "scan:secrets": "node scripts/scan-secrets.mjs",
     "prepare": "husky"
   },
   "devDependencies": {

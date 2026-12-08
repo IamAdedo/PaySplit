@@ -24,6 +24,9 @@ export async function executeCycle(deps: WorkerDeps, cycleId: string): Promise<v
     if (!cycle.executeAt || cycle.executeAt > deps.now()) {
       return;
     }
+    if (await cycleExceedsLimits(deps, cycle)) {
+      return;
+    }
     const balance = await deps.getBalance(cycle.userId);
     const sufficient = balance >= Number(cycle.totalDebitKobo);
     await deps.prisma.$transaction((tx) =>
@@ -43,6 +46,47 @@ export async function executeCycle(deps: WorkerDeps, cycleId: string): Promise<v
     await dispatchCyclePayouts(deps, cycleId);
     await settleCycle(deps, cycleId);
   }
+}
+
+/**
+ * Enforces the per-cycle and per-recipient caps (S7). A cycle that would
+ * exceed them is safely canceled and audited instead of debited.
+ */
+async function cycleExceedsLimits(
+  deps: WorkerDeps,
+  cycle: { id: string; totalDebitKobo: bigint },
+): Promise<boolean> {
+  const lines = await deps.prisma.cycleLine.findMany({
+    where: { cycleId: cycle.id },
+    select: { payoutKobo: true },
+  });
+  const exceedsCycle = Number(cycle.totalDebitKobo) > deps.maxCycleDebitKobo;
+  const exceedsRecipient = lines.some(
+    (line) => Number(line.payoutKobo) > deps.maxRecipientPayoutKobo,
+  );
+  if (!exceedsCycle && !exceedsRecipient) {
+    return false;
+  }
+
+  await deps.prisma.$transaction(async (tx) => {
+    await moveCycle(tx, cycle.id, 'cancel_window', 'cancel');
+    await tx.auditLog.create({
+      data: {
+        actorType: 'system',
+        action: 'cycle.limit_exceeded',
+        entity: 'cycle',
+        entityId: cycle.id,
+        after: {
+          totalDebitKobo: Number(cycle.totalDebitKobo),
+          maxCycleDebitKobo: deps.maxCycleDebitKobo,
+          maxRecipientPayoutKobo: deps.maxRecipientPayoutKobo,
+          exceedsCycle,
+          exceedsRecipient,
+        },
+      },
+    });
+  });
+  return true;
 }
 
 /**

@@ -241,3 +241,32 @@ describe('payout recovery (D5)', () => {
     expect(payout.status).toBe('success');
   });
 });
+
+describe('money-movement caps (S7)', () => {
+  it('cancels a cycle that exceeds the per-cycle debit cap', async () => {
+    await seedPlan(deps, {
+      expectedKobo: 10_000_000_000n,
+      rules: [{ kind: 'fixed', value: 5_000_000_000n, priority: 1 }],
+    });
+    await scheduleDueCycles(deps);
+    await executeDueCycles(deps);
+
+    const cycle = await prisma.cycle.findFirstOrThrow();
+    expect(cycle.status).toBe('canceled');
+    expect(await prisma.debit.count()).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: 'cycle.limit_exceeded' } })).toBe(1);
+  });
+
+  it('cancels a cycle when one recipient exceeds the per-recipient cap', async () => {
+    await seedPlan(deps, {
+      expectedKobo: 1_000_000_000n,
+      rules: [{ kind: 'fixed', value: 300_000_000n, priority: 1 }],
+    });
+    await scheduleDueCycles(deps);
+    await executeDueCycles(deps);
+
+    const cycle = await prisma.cycle.findFirstOrThrow();
+    expect(cycle.status).toBe('canceled');
+    expect(await prisma.debit.count()).toBe(0);
+  });
+});

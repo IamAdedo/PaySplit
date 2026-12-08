@@ -31,6 +31,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Secret scan
+        run: pnpm scan:secrets
+
+      - name: Dependency audit
+        # Production dependency tree must be clean; dev-tooling advisories
+        # (vitest/minimatch/prisma CLI transitives) are tracked separately.
+        run: pnpm audit --prod --audit-level high
+
       - name: Lint
         run: pnpm lint
 

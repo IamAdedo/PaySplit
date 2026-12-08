@@ -7,7 +7,13 @@ import { FieldEncryption } from '@paysplit/shared';
     {
       provide: FieldEncryption,
       useFactory: (): FieldEncryption =>
-        new FieldEncryption(process.env.FIELD_ENCRYPTION_KEY ?? ''),
+        new FieldEncryption(
+          process.env.FIELD_ENCRYPTION_KEY ?? '',
+          (process.env.FIELD_ENCRYPTION_PREVIOUS_KEYS ?? '')
+            .split(',')
+            .map((key) => key.trim())
+            .filter(Boolean),
+        ),
     },
   ],
   exports: [FieldEncryption],

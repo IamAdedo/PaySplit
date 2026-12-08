@@ -50,6 +50,8 @@ export function buildTestDeps(input: {
     now: input.now,
     feeFor: () => 0,
     debitFeeKobo: 0,
+    maxCycleDebitKobo: 1_000_000_000,
+    maxRecipientPayoutKobo: 200_000_000,
   };
 }
 

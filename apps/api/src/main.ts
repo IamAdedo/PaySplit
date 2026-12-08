@@ -6,6 +6,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 
 import { AppModule } from './app.module';
 import { loadEnv } from './config';
+import { configureSecurityHeaders } from './security';
 
 async function bootstrap(): Promise<void> {
   loadEnv();
@@ -14,6 +15,7 @@ async function bootstrap(): Promise<void> {
     new FastifyAdapter({ logger: true }),
     { rawBody: true },
   );
+  await configureSecurityHeaders(app.getHttpAdapter().getInstance());
   app.setGlobalPrefix('v1');
   app.enableCors({
     origin: process.env.APP_ORIGIN ?? 'http://localhost:3000',

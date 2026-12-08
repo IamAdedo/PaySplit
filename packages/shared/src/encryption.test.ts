@@ -32,4 +32,18 @@ describe('FieldEncryption', () => {
   it('requires a non-empty secret', () => {
     expect(() => new FieldEncryption('')).toThrow(/secret/);
   });
+
+  it('decrypts with a rotated keyring and always encrypts with the current key', () => {
+    const oldKey = new FieldEncryption('old-secret');
+    const legacyPayload = oldKey.encrypt('rotate-me');
+
+    const rotated = new FieldEncryption('new-secret', ['old-secret', '']);
+    expect(rotated.decrypt(legacyPayload)).toBe('rotate-me');
+
+    const freshPayload = rotated.encrypt('fresh');
+    expect(() => oldKey.decrypt(freshPayload)).toThrow();
+
+    const withoutOldKey = new FieldEncryption('new-secret');
+    expect(() => withoutOldKey.decrypt(legacyPayload)).toThrow(/unable to decrypt/);
+  });
 });

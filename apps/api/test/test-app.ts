@@ -10,6 +10,7 @@ import { AppModule } from '../src/app.module';
 import { RateLimiter } from '../src/common/rate-limiter';
 import { OTP_CODE_GENERATOR } from '../src/modules/auth/auth.constants';
 import { PrismaService } from '../src/prisma.service';
+import { configureSecurityHeaders } from '../src/security';
 
 export const OTP = '123456';
 export const TEST_DATABASE_URL =
@@ -55,6 +56,7 @@ export async function createTestContext(): Promise<TestContext> {
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
     rawBody: true,
   });
+  await configureSecurityHeaders(app.getHttpAdapter().getInstance());
   app.setGlobalPrefix('v1');
   await app.init();
   await app.getHttpAdapter().getInstance().ready();

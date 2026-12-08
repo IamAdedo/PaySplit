@@ -31,6 +31,10 @@ export type WorkerDeps = {
   feeFor: (amountKobo: number) => number;
   /** Provider fee for the single direct debit, in kobo. */
   debitFeeKobo: number;
+  /** Hard cap on one cycle's total debit, in kobo (S7). */
+  maxCycleDebitKobo: number;
+  /** Hard cap on one recipient's payout within a cycle, in kobo (S7). */
+  maxRecipientPayoutKobo: number;
 };
 
 /** Builds the worker dependencies from the environment. */
@@ -45,7 +49,13 @@ export function createWorkerDeps(env: NodeJS.ProcessEnv = process.env): WorkerDe
     bankData,
     sms: new HttpSmsProvider({ baseUrl }),
     email: new HttpEmailProvider({ baseUrl }),
-    encryption: new FieldEncryption(env.FIELD_ENCRYPTION_KEY ?? ''),
+    encryption: new FieldEncryption(
+      env.FIELD_ENCRYPTION_KEY ?? '',
+      (env.FIELD_ENCRYPTION_PREVIOUS_KEYS ?? '')
+        .split(',')
+        .map((key) => key.trim())
+        .filter(Boolean),
+    ),
     getBalance: async (userId) => {
       const link = await prisma.bankLink.findFirst({
         where: { userId, status: 'active' },
@@ -56,5 +66,7 @@ export function createWorkerDeps(env: NodeJS.ProcessEnv = process.env): WorkerDe
     now: () => new Date(),
     feeFor: () => 0,
     debitFeeKobo: 0,
+    maxCycleDebitKobo: Number(env.MAX_CYCLE_DEBIT_KOBO ?? 1_000_000_000),
+    maxRecipientPayoutKobo: Number(env.MAX_RECIPIENT_PAYOUT_KOBO ?? 200_000_000),
   };
 }
