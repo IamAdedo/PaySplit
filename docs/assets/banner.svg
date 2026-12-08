@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="PaySplit - pay yourself and your people first, automatically">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="branch" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#34d399" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="320" fill="url(#bg)"/>
+  <circle cx="1120" cy="40" r="140" fill="#22d3ee" opacity="0.05"/>
+  <circle cx="140" cy="300" r="160" fill="#34d399" opacity="0.05"/>
+
+  <g transform="translate(80 96)">
+    <rect x="0" y="0" width="52" height="52" rx="14" fill="url(#accent)"/>
+    <path d="M14 16v20M14 16h12a8 8 0 0 1 0 16H14" stroke="#0f172a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+
+  <text x="152" y="140" font-family="Segoe UI, Arial, sans-serif" font-size="66" font-weight="700" fill="#f8fafc" letter-spacing="-1.5">PaySplit</text>
+  <text x="80" y="212" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#cbd5e1">Pay yourself and your people first, automatically.</text>
+
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#94a3b8">
+    <rect x="80" y="240" width="150" height="32" rx="16" fill="#ffffff" opacity="0.06"/>
+    <text x="104" y="261">NGN · integer kobo</text>
+    <rect x="244" y="240" width="176" height="32" rx="16" fill="#ffffff" opacity="0.06"/>
+    <text x="268" y="261">double-entry ledger</text>
+    <rect x="434" y="240" width="138" height="32" rx="16" fill="#ffffff" opacity="0.06"/>
+    <text x="458" y="261">direct debit</text>
+  </g>
+
+  <g transform="translate(720 60)">
+    <text x="0" y="0" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#94a3b8">one salary · every destination</text>
+
+    <path d="M10 60 H120" stroke="url(#accent)" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="10" cy="60" r="9" fill="#34d399"/>
+    <text x="-2" y="92" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#94a3b8">salary</text>
+
+    <path d="M120 60 C 170 60, 170 30, 220 30" stroke="url(#branch)" stroke-width="3" fill="none"/>
+    <path d="M120 60 C 170 60, 170 70, 220 70" stroke="url(#branch)" stroke-width="3" fill="none"/>
+    <path d="M120 60 C 170 60, 170 110, 220 110" stroke="url(#branch)" stroke-width="3" fill="none"/>
+    <path d="M120 60 C 170 60, 170 150, 220 150" stroke="url(#branch)" stroke-width="3" fill="none"/>
+
+    <g font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#e2e8f0">
+      <circle cx="232" cy="30" r="6" fill="#34d399"/>
+      <text x="250" y="35">Mother · ₦100,000</text>
+      <circle cx="232" cy="70" r="6" fill="#34d399"/>
+      <text x="250" y="75">Brother · ₦50,000</text>
+      <circle cx="232" cy="110" r="6" fill="#22d3ee"/>
+      <text x="250" y="115">Savings · ₦200,000</text>
+      <circle cx="232" cy="150" r="6" fill="#22d3ee"/>
+      <text x="250" y="155">Destination A · 10%</text>
+    </g>
+
+    <g font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#94a3b8">
+      <text x="0" y="200">debit only ₦410,000 + fees · ₦190,000 stays yours</text>
+    </g>
+  </g>
+</svg>

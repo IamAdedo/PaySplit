@@ -1,5 +1,9 @@
 # PaySplit
 
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="PaySplit - pay yourself and your people first, automatically" width="100%" />
+</p>
+
 **Pay yourself and your people first, automatically, with a record you can trust.**
 
 PaySplit is a Nigerian fintech web application that automatically splits a user's incoming salary every pay cycle across savings accounts and transfers to other people—based on rules defined once—while recording every movement in an immutable, double-entry ledger.
