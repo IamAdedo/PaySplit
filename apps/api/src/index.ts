@@ -1,1 +1,1 @@
-export const PACKAGE_NAME = '@paysplit/api';
+export { AppModule } from './app.module';

@@ -1,0 +1,156 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type { User } from '@prisma/client';
+import type { LoginInput, SignupInput, VerifyOtpInput } from '@paysplit/shared';
+
+import { PrismaService } from '../../prisma.service';
+import { BREACHED_PASSWORD_CHECKER } from './auth.constants';
+import type { BreachedPasswordChecker } from './auth.constants';
+import { OtpService } from './otp.service';
+import { PasswordService } from './password.service';
+import { TokenService } from './token.service';
+import type { AuthTokens } from './token.service';
+
+export const MAX_LOGIN_ATTEMPTS = 5;
+export const LOGIN_LOCK_MS = 15 * 60 * 1000;
+
+export type PublicUser = {
+  id: string;
+  email: string;
+  phone: string;
+  status: string;
+  kycStatus: string;
+  legalName: string | null;
+};
+
+export type AuthResult = { user: PublicUser; tokens: AuthTokens };
+
+export function toPublicUser(user: User): PublicUser {
+  return {
+    id: user.id,
+    email: user.email,
+    phone: user.phone,
+    status: user.status,
+    kycStatus: user.kycStatus,
+    legalName: user.legalName,
+  };
+}
+
+@Injectable()
+export class AuthService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(PasswordService) private readonly passwords: PasswordService,
+    @Inject(OtpService) private readonly otp: OtpService,
+    @Inject(TokenService) private readonly tokens: TokenService,
+    @Inject(BREACHED_PASSWORD_CHECKER) private readonly breached: BreachedPasswordChecker,
+  ) {}
+
+  async signup(input: SignupInput): Promise<{ userId: string; otpExpiresAt: Date }> {
+    const existing = await this.prisma.user.findFirst({
+      where: { OR: [{ email: input.email }, { phone: input.phone }] },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException('email or phone already registered');
+    }
+    if (await this.breached.isBreached(input.password)) {
+      throw new BadRequestException('password has appeared in a breach, choose another');
+    }
+
+    const passwordHash = await this.passwords.hash(input.password);
+    const user = await this.prisma.user.create({
+      data: {
+        email: input.email,
+        phone: input.phone,
+        passwordHash,
+        status: 'pending_verification',
+        kycStatus: 'unverified',
+      },
+    });
+
+    const { expiresAt } = await this.otp.request(user.id, 'signup');
+    return { userId: user.id, otpExpiresAt: expiresAt };
+  }
+
+  async resendOtp(email: string): Promise<{ expiresAt: Date }> {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      throw new BadRequestException('no account for this email');
+    }
+    return this.otp.request(user.id, 'signup');
+  }
+
+  async verifyOtp(input: VerifyOtpInput): Promise<AuthResult> {
+    const user = await this.prisma.user.findUnique({ where: { email: input.email } });
+    if (!user) {
+      throw new BadRequestException('no account for this email');
+    }
+    await this.otp.verify(user.id, 'signup', input.code);
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: { status: 'active' },
+    });
+    return { user: toPublicUser(updated), tokens: await this.tokens.issue(updated) };
+  }
+
+  async login(input: LoginInput): Promise<AuthResult> {
+    const user = await this.prisma.user.findUnique({ where: { email: input.email } });
+    if (!user) {
+      throw new UnauthorizedException('invalid credentials');
+    }
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      throw new HttpException('account locked, try again later', HttpStatus.LOCKED);
+    }
+
+    const valid = await this.passwords.verify(user.passwordHash, input.password);
+    if (!valid) {
+      const attempts = user.failedLoginAttempts + 1;
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          failedLoginAttempts: attempts,
+          lockedUntil:
+            attempts >= MAX_LOGIN_ATTEMPTS
+              ? new Date(Date.now() + LOGIN_LOCK_MS)
+              : user.lockedUntil,
+        },
+      });
+      throw new UnauthorizedException('invalid credentials');
+    }
+
+    if (user.status !== 'active') {
+      throw new ForbiddenException('account is not verified');
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { failedLoginAttempts: 0, lockedUntil: null },
+    });
+    return { user: toPublicUser(user), tokens: await this.tokens.issue(user) };
+  }
+
+  async refresh(refreshToken: string): Promise<AuthTokens> {
+    return this.tokens.rotate(refreshToken);
+  }
+
+  async logout(refreshToken: string): Promise<void> {
+    await this.tokens.revoke(refreshToken);
+  }
+
+  async me(userId: string): Promise<PublicUser> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('unknown user');
+    }
+    return toPublicUser(user);
+  }
+}

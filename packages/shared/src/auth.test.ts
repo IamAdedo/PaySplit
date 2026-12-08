@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  loginSchema,
+  passwordSchema,
+  refreshTokenSchema,
+  resendOtpSchema,
+  signupSchema,
+  verifyOtpSchema,
+} from './index';
+
+describe('auth schemas', () => {
+  const validSignup = {
+    email: 'user@example.test',
+    phone: '+2348012345678',
+    password: 'correct-horse-battery',
+  };
+
+  it('accepts a valid signup payload', () => {
+    expect(signupSchema.safeParse(validSignup).success).toBe(true);
+  });
+
+  it('rejects invalid signup payloads', () => {
+    expect(signupSchema.safeParse({ ...validSignup, email: 'not-an-email' }).success).toBe(false);
+    expect(signupSchema.safeParse({ ...validSignup, phone: 'abc' }).success).toBe(false);
+    expect(signupSchema.safeParse({ ...validSignup, password: 'short' }).success).toBe(false);
+  });
+
+  it('enforces the password length policy', () => {
+    expect(passwordSchema.safeParse('123456789').success).toBe(false);
+    expect(passwordSchema.safeParse('1234567890').success).toBe(true);
+    expect(passwordSchema.safeParse('a'.repeat(129)).success).toBe(false);
+  });
+
+  it('validates login, OTP, resend and refresh payloads', () => {
+    expect(loginSchema.safeParse({ email: 'user@example.test', password: 'x' }).success).toBe(true);
+    expect(loginSchema.safeParse({ email: 'user@example.test', password: '' }).success).toBe(false);
+
+    expect(verifyOtpSchema.safeParse({ email: 'user@example.test', code: '123456' }).success).toBe(
+      true,
+    );
+    expect(verifyOtpSchema.safeParse({ email: 'user@example.test', code: '12345' }).success).toBe(
+      false,
+    );
+    expect(verifyOtpSchema.safeParse({ email: 'user@example.test', code: 'abcdef' }).success).toBe(
+      false,
+    );
+
+    expect(resendOtpSchema.safeParse({ email: 'user@example.test' }).success).toBe(true);
+    expect(refreshTokenSchema.safeParse({ refreshToken: 'token' }).success).toBe(true);
+    expect(refreshTokenSchema.safeParse({ refreshToken: '' }).success).toBe(false);
+  });
+});
