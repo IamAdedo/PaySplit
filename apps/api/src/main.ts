@@ -15,6 +15,10 @@ async function bootstrap(): Promise<void> {
     { rawBody: true },
   );
   app.setGlobalPrefix('v1');
+  app.enableCors({
+    origin: process.env.APP_ORIGIN ?? 'http://localhost:3000',
+    credentials: true,
+  });
   app.enableShutdownHooks();
   await app.listen({ port: Number(process.env.PORT ?? 4000), host: '0.0.0.0' });
 }
