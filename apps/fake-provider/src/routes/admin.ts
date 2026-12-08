@@ -37,20 +37,24 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   }));
 
   app.post('/__admin/scenario', async (request) => {
-    updateScenario(
-      request.body as {
-        mandate?: { status?: 'created' | 'active' | 'failed'; delayMs?: number };
-        charge?: ChargeScenario;
-        transfer?: TransferScenario;
-        pendingMinutes?: number;
-        kyc?: {
-          bvnVerified?: boolean;
-          ninVerified?: boolean;
-          bvnName?: string | null;
-          ninName?: string | null;
-        };
-      },
-    );
+    const body = request.body as {
+      mandate?: { status?: 'created' | 'authorized' | 'active' | 'failed'; delayMs?: number };
+      charge?: ChargeScenario;
+      transfer?: TransferScenario;
+      pendingMinutes?: number;
+      kyc?: {
+        bvnVerified?: boolean;
+        ninVerified?: boolean;
+        bvnName?: string | null;
+        ninName?: string | null;
+      };
+    };
+    updateScenario(body);
+    if (body.mandate?.status) {
+      for (const mandate of state.mandates.values()) {
+        mandate.status = body.mandate.status;
+      }
+    }
     return { status: true, scenario: state.scenario };
   });
 

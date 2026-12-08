@@ -1,8 +1,13 @@
 import { Global, Module } from '@nestjs/common';
-import { HttpKycProvider } from '@paysplit/providers';
-import type { KycProvider } from '@paysplit/providers';
+import { HttpKycProvider, HttpPaymentProvider } from '@paysplit/providers';
+import type { KycProvider, PaymentProvider } from '@paysplit/providers';
 
 export const KYC_PROVIDER = Symbol('KYC_PROVIDER');
+export const PAYMENT_PROVIDER = Symbol('PAYMENT_PROVIDER');
+
+function fakeProviderUrl(): string {
+  return process.env.FAKE_PROVIDER_URL ?? 'http://localhost:4010';
+}
 
 /**
  * Constructs the external-provider adapters for the configured
@@ -13,12 +18,13 @@ export const KYC_PROVIDER = Symbol('KYC_PROVIDER');
   providers: [
     {
       provide: KYC_PROVIDER,
-      useFactory: (): KycProvider =>
-        new HttpKycProvider({
-          baseUrl: process.env.FAKE_PROVIDER_URL ?? 'http://localhost:4010',
-        }),
+      useFactory: (): KycProvider => new HttpKycProvider({ baseUrl: fakeProviderUrl() }),
+    },
+    {
+      provide: PAYMENT_PROVIDER,
+      useFactory: (): PaymentProvider => new HttpPaymentProvider({ baseUrl: fakeProviderUrl() }),
     },
   ],
-  exports: [KYC_PROVIDER],
+  exports: [KYC_PROVIDER, PAYMENT_PROVIDER],
 })
 export class ProvidersModule {}

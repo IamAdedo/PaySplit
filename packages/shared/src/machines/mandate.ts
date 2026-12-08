@@ -37,3 +37,23 @@ export const mandateStateMachine = defineStateMachine<MandateState, MandateEvent
     { from: 'active', event: 'suspend', to: 'suspended' },
   ],
 });
+
+/** Six hours between mandate authorization and the first allowed debit (B3). */
+export const FIRST_DEBIT_DELAY_MS = 6 * 60 * 60 * 1000;
+
+export type MandateDebitState = {
+  status: MandateState;
+  firstDebitAfter: Date | null;
+};
+
+/**
+ * Whether a debit may be initiated for this mandate: it must be active and
+ * past the first-debit delay (PRD B3).
+ */
+export function isMandateDebitAllowed(mandate: MandateDebitState, now: Date): boolean {
+  return (
+    mandate.status === 'active' &&
+    mandate.firstDebitAfter !== null &&
+    now.getTime() >= mandate.firstDebitAfter.getTime()
+  );
+}

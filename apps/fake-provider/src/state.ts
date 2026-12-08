@@ -2,7 +2,7 @@ import type { BankTransaction } from '@paysplit/providers';
 
 export type ChargeScenario = 'success' | 'insufficient_funds' | 'declined' | 'timeout';
 export type TransferScenario = 'success' | 'pending' | 'failed' | 'reversed';
-export type MandateScenario = 'created' | 'active' | 'failed';
+export type MandateScenario = 'created' | 'authorized' | 'active' | 'failed';
 
 export type Scenario = {
   mandate: { status: MandateScenario; delayMs: number };

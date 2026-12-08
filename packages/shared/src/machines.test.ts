@@ -5,6 +5,7 @@ import {
   AmbiguousTransitionError,
   cycleStateMachine,
   InvalidTransitionError,
+  isMandateDebitAllowed,
   isTerminal,
   mandateStateMachine,
   nextStates,
@@ -37,11 +38,34 @@ describe('mandate state machine', () => {
     );
   });
 
-  it('treats dead ends as terminal', () => {
+  it('marks failed, revoked, suspended as terminal', () => {
     expect(isTerminal(mandateStateMachine, 'failed')).toBe(true);
     expect(isTerminal(mandateStateMachine, 'revoked')).toBe(true);
     expect(isTerminal(mandateStateMachine, 'suspended')).toBe(true);
     expect(isTerminal(mandateStateMachine, 'active')).toBe(false);
+  });
+
+  it('allows debits only when active and past the first-debit delay (B3)', () => {
+    const now = new Date('2026-12-08T12:00:00Z');
+    expect(
+      isMandateDebitAllowed(
+        { status: 'active', firstDebitAfter: new Date('2026-12-08T11:00:00Z') },
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      isMandateDebitAllowed(
+        { status: 'active', firstDebitAfter: new Date('2026-12-08T13:00:00Z') },
+        now,
+      ),
+    ).toBe(false);
+    expect(isMandateDebitAllowed({ status: 'active', firstDebitAfter: null }, now)).toBe(false);
+    expect(
+      isMandateDebitAllowed(
+        { status: 'authorized', firstDebitAfter: new Date('2026-12-08T11:00:00Z') },
+        now,
+      ),
+    ).toBe(false);
   });
 });
 

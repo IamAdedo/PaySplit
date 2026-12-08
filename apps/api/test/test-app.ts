@@ -76,13 +76,13 @@ export async function resetTestState(context: TestContext): Promise<void> {
   await context.fakeProvider.inject({ method: 'POST', url: '/__admin/reset' });
 }
 
-export async function api<T = Record<string, unknown>>(
+export const api = async <T = Record<string, unknown>>(
   fastify: FastifyInstance,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   url: string,
   payload?: unknown,
   accessToken?: string,
-): Promise<{ status: number; body: T }> {
+): Promise<{ status: number; body: T }> => {
   const response = await fastify.inject({
     method,
     url: `/v1${url}`,
@@ -93,7 +93,7 @@ export async function api<T = Record<string, unknown>>(
     status: response.statusCode,
     body: (response.body ? JSON.parse(response.body) : undefined) as T,
   };
-}
+};
 
 export async function signup(
   fastify: FastifyInstance,
