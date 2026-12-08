@@ -77,7 +77,7 @@ export async function destroyTestContext(context: TestContext): Promise<void> {
 export async function resetTestState(context: TestContext): Promise<void> {
   context.limiter.reset();
   await context.prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "users", "provider_events", "idempotency_keys", "admin_users" CASCADE',
+    'TRUNCATE TABLE "users", "provider_events", "idempotency_keys", "admin_users", "audit_log" CASCADE',
   );
   await context.fakeProvider.inject({ method: 'POST', url: '/__admin/reset' });
 }

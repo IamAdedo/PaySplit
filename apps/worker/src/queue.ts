@@ -3,6 +3,7 @@ import { Queue, Worker } from 'bullmq';
 import type { WorkerDeps } from './deps';
 import { executeDueCycles, scheduleDueCycles } from './scheduler';
 import { processFailedPayouts } from './retry';
+import { reconcileDaily } from './reconciliation';
 import { executeCycle } from './executor';
 
 export const CYCLE_QUEUE = 'cycles';
@@ -36,6 +37,11 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
   await queue.upsertJobScheduler('scheduler-tick', { every: 60_000 }, { name: 'scheduler-tick' });
   await queue.upsertJobScheduler('executor-tick', { every: 15_000 }, { name: 'executor-tick' });
   await queue.upsertJobScheduler('retry-payouts', { every: 60_000 }, { name: 'retry-payouts' });
+  await queue.upsertJobScheduler(
+    'reconcile-daily',
+    { every: 24 * 60 * 60_000 },
+    { name: 'reconcile-daily' },
+  );
 
   const worker = new Worker(
     CYCLE_QUEUE,
@@ -47,6 +53,8 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
           return executeDueCycles(deps);
         case 'retry-payouts':
           return processFailedPayouts(deps);
+        case 'reconcile-daily':
+          return reconcileDaily(deps);
         case 'execute-cycle': {
           const data = job.data as { cycleId: string };
           return executeCycle(deps, data.cycleId);

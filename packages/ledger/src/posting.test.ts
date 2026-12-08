@@ -8,6 +8,7 @@ import {
   postDirectDebit,
   postPayout,
   postPayoutRefund,
+  postPayoutReversal,
   postProviderFee,
   PROVIDER_BALANCE_ACCOUNT,
   userBankAccountCode,
@@ -70,6 +71,21 @@ describe('posting builders', () => {
       { accountCode: 'provider:balance', amountKobo: -20_000 },
     ]);
     expect(transaction.kind).toBe('payout_refund');
+  });
+
+  it('posts a payout reversal that undoes the payout posting', () => {
+    const transaction = postPayoutReversal({
+      destinationId: 'dest-1',
+      payoutKobo: 95_000,
+      idempotencyKey: 'reversal-1',
+      cycleId: 'cycle-1',
+    });
+    expect(transaction.kind).toBe('payout_reversal');
+    expect(transaction.entries).toEqual([
+      { accountCode: 'ext:dest:dest-1', amountKobo: -95_000 },
+      { accountCode: 'provider:balance', amountKobo: 95_000 },
+    ]);
+    expect(transaction.cycleId).toBe('cycle-1');
   });
 
   it.each([

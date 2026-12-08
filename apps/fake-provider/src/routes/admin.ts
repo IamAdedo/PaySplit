@@ -80,7 +80,10 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   app.get('/__admin/webhooks', async () => ({ status: true, data: state.webhooks }));
 
   app.post('/__admin/transfer/status', async (request, reply) => {
-    const body = request.body as { reference?: string; status?: 'pending' | 'success' | 'failed' };
+    const body = request.body as {
+      reference?: string;
+      status?: 'pending' | 'success' | 'failed' | 'reversed';
+    };
     const transfer = body.reference
       ? state.transfers.get(body.reference)
       : [...state.transfers.values()].at(-1);

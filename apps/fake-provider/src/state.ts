@@ -37,7 +37,7 @@ export type TransferRecord = {
   recipientCode: string;
   amountKobo: number;
   reason: string;
-  status: 'pending' | 'success' | 'failed';
+  status: 'pending' | 'success' | 'failed' | 'reversed';
   createdAt: string;
 };
 

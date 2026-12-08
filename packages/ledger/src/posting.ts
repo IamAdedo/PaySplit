@@ -8,7 +8,8 @@ import {
 } from './accounts';
 import { LedgerError } from './errors';
 
-export type LedgerTransactionKind = 'direct_debit' | 'payout' | 'provider_fee' | 'payout_refund';
+export type LedgerTransactionKind =
+  'direct_debit' | 'payout' | 'payout_reversal' | 'provider_fee' | 'payout_refund';
 
 /**
  * One ledger entry to post. `amountKobo` is signed: positive = debit,
@@ -161,6 +162,28 @@ export function postPayoutRefund(input: {
     [
       entry(userBankAccountCode(input.userId), input.refundedKobo),
       entry(PROVIDER_BALANCE_ACCOUNT, -input.refundedKobo),
+    ],
+    input.cycleId,
+  );
+}
+
+/**
+ * A successful payout was reversed by the provider: the destination memo is
+ * credited back and the clearing balance debited, undoing the payout posting.
+ */
+export function postPayoutReversal(input: {
+  destinationId: string;
+  payoutKobo: number;
+  idempotencyKey: string;
+  cycleId?: string;
+}): LedgerTransactionDraft {
+  assertPositiveKobo(input.payoutKobo, 'payoutKobo');
+  return draft(
+    'payout_reversal',
+    input.idempotencyKey,
+    [
+      entry(destinationAccountCode(input.destinationId), -input.payoutKobo),
+      entry(PROVIDER_BALANCE_ACCOUNT, input.payoutKobo),
     ],
     input.cycleId,
   );
