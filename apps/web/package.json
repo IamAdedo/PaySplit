@@ -3,13 +3,28 @@
   "version": "0.0.0",
   "private": true,
   "description": "Next.js (App Router) web application and admin console",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@paysplit/config": "workspace:*"
+    "@paysplit/config": "workspace:*",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.12",
+    "@paysplit/shared": "workspace:*",
+    "@tanstack/react-query": "^5.108.6",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "zod": "^4.6.7"
   }
 }

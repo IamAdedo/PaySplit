@@ -4,7 +4,7 @@
 
 PaySplit is a Nigerian fintech web application that automatically splits a user's incoming salary every pay cycle across savings accounts and transfers to other people—based on rules defined once—while recording every movement in an immutable, double-entry ledger.
 
-> **Implementation status (Dec 2026):** backend milestones M0–M2 are implemented and tested (domain packages, ledger, provider adapters, fake provider, auth, KYC, banking/mandates, destinations/plans, cycles, worker engine and reconciliation). The Next.js web app (`apps/web`, M3) is next. The commands below reflect what exists today.
+> **Implementation status (Dec 2026):** backend milestones M0–M2 are implemented and tested (domain packages, ledger, provider adapters, fake provider, auth, KYC, banking/mandates, destinations/plans, cycles, worker engine and reconciliation). The Next.js web shell, auth screens and onboarding wizard are in place; the rules builder, cycle history and Playwright E2E gate are next (M3). The commands below reflect what exists today.
 
 ---
 
