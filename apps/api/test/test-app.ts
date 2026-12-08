@@ -1,0 +1,126 @@
+import type { AddressInfo } from 'node:net';
+
+import { FastifyAdapter } from '@nestjs/platform-fastify';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
+import type { FastifyInstance } from 'fastify';
+
+import { buildApp as buildFakeProvider } from '../../fake-provider/src/app';
+import { AppModule } from '../src/app.module';
+import { RateLimiter } from '../src/common/rate-limiter';
+import { OTP_CODE_GENERATOR } from '../src/modules/auth/auth.constants';
+import { PrismaService } from '../src/prisma.service';
+
+export const OTP = '123456';
+export const TEST_DATABASE_URL =
+  process.env.TEST_DATABASE_URL ?? 'postgresql://paysplit:paysplit@localhost:5432/paysplit_test';
+
+export const CREDENTIALS = {
+  email: 'sola@example.test',
+  phone: '+2348012345678',
+  password: 'correct-horse-battery',
+};
+
+export type Tokens = { accessToken: string; refreshToken: string };
+
+export type TestContext = {
+  app: NestFastifyApplication;
+  fastify: FastifyInstance;
+  prisma: PrismaService;
+  limiter: RateLimiter;
+  fakeProvider: FastifyInstance;
+};
+
+/**
+ * Boots the API against the migrated test database with the fake provider
+ * running on an ephemeral port, and a deterministic OTP generator.
+ */
+export async function createTestContext(): Promise<TestContext> {
+  process.env.DATABASE_URL = TEST_DATABASE_URL;
+  process.env.JWT_ACCESS_SECRET = 'test-access-secret';
+  process.env.FIELD_ENCRYPTION_KEY = 'test-field-encryption-key';
+
+  const fakeProvider = buildFakeProvider();
+  await fakeProvider.listen({ port: 0, host: '127.0.0.1' });
+  const address = fakeProvider.server.address() as AddressInfo;
+  process.env.FAKE_PROVIDER_URL = `http://127.0.0.1:${address.port}`;
+
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(OTP_CODE_GENERATOR)
+    .useValue(() => OTP)
+    .compile();
+
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  app.setGlobalPrefix('v1');
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+
+  return {
+    app,
+    fastify: app.getHttpAdapter().getInstance(),
+    prisma: app.get(PrismaService),
+    limiter: app.get(RateLimiter),
+    fakeProvider,
+  };
+}
+
+export async function destroyTestContext(context: TestContext): Promise<void> {
+  await context.app.close();
+  await context.fakeProvider.close();
+}
+
+/** Truncates user data and resets the fake provider and rate limiter. */
+export async function resetTestState(context: TestContext): Promise<void> {
+  context.limiter.reset();
+  await context.prisma.$executeRawUnsafe('TRUNCATE TABLE "users" CASCADE');
+  await context.fakeProvider.inject({ method: 'POST', url: '/__admin/reset' });
+}
+
+export async function api<T = Record<string, unknown>>(
+  fastify: FastifyInstance,
+  method: 'GET' | 'POST',
+  url: string,
+  payload?: unknown,
+  accessToken?: string,
+): Promise<{ status: number; body: T }> {
+  const response = await fastify.inject({
+    method,
+    url: `/v1${url}`,
+    ...(payload === undefined ? {} : { payload: payload as object }),
+    ...(accessToken === undefined ? {} : { headers: { authorization: `Bearer ${accessToken}` } }),
+  });
+  return {
+    status: response.statusCode,
+    body: (response.body ? JSON.parse(response.body) : undefined) as T,
+  };
+}
+
+export async function signup(
+  fastify: FastifyInstance,
+  overrides: Partial<typeof CREDENTIALS> = {},
+): Promise<{ status: number; userId?: string; payload: typeof CREDENTIALS }> {
+  const payload = { ...CREDENTIALS, ...overrides };
+  const response = await api<{ data: { userId: string } }>(
+    fastify,
+    'POST',
+    '/auth/signup',
+    payload,
+  );
+  return { status: response.status, userId: response.body?.data?.userId, payload };
+}
+
+export async function verifyOtp(
+  fastify: FastifyInstance,
+  email = CREDENTIALS.email,
+): Promise<Tokens> {
+  const response = await api<{ data: { tokens: Tokens } }>(fastify, 'POST', '/auth/verify-otp', {
+    email,
+    code: OTP,
+  });
+  return response.body.data.tokens;
+}
+
+export async function onboard(fastify: FastifyInstance): Promise<Tokens> {
+  await signup(fastify);
+  return verifyOtp(fastify);
+}

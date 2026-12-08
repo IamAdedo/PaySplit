@@ -1,63 +1,37 @@
-import { FastifyAdapter } from '@nestjs/platform-fastify';
-import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
-import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { AppModule } from '../src/app.module';
-import { RateLimiter } from '../src/common/rate-limiter';
-import { OTP_CODE_GENERATOR } from '../src/modules/auth/auth.constants';
-import { PrismaService } from '../src/prisma.service';
+import {
+  api as apiRequest,
+  CREDENTIALS,
+  createTestContext,
+  destroyTestContext,
+  OTP,
+  resetTestState,
+  signup as signupUser,
+  verifyOtp,
+} from './test-app';
+import type { TestContext, Tokens } from './test-app';
 
-const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgresql://paysplit:paysplit@localhost:5432/paysplit_test';
+let context: TestContext;
+let prisma: TestContext['prisma'];
 
-const OTP = '123456';
-const CREDENTIALS = {
-  email: 'sola@example.test',
-  phone: '+2348012345678',
-  password: 'correct-horse-battery',
-};
-
-type Tokens = { accessToken: string; refreshToken: string };
-
-let app: NestFastifyApplication;
-let fastify: FastifyInstance;
-let prisma: PrismaService;
-let limiter: RateLimiter;
-
-async function api<T = Record<string, unknown>>(
+function api<T = Record<string, unknown>>(
   method: 'GET' | 'POST',
   url: string,
   payload?: unknown,
   accessToken?: string,
 ): Promise<{ status: number; body: T }> {
-  const response = await fastify.inject({
-    method,
-    url: `/v1${url}`,
-    ...(payload === undefined ? {} : { payload: payload as object }),
-    ...(accessToken === undefined ? {} : { headers: { authorization: `Bearer ${accessToken}` } }),
-  });
-  return {
-    status: response.statusCode,
-    body: (response.body ? JSON.parse(response.body) : undefined) as T,
-  };
+  return apiRequest<T>(context.fastify, method, url, payload, accessToken);
 }
 
-async function signup(
+function signup(
   overrides: Partial<typeof CREDENTIALS> = {},
 ): Promise<{ status: number; userId?: string; payload: typeof CREDENTIALS }> {
-  const payload = { ...CREDENTIALS, ...overrides };
-  const response = await api<{ data: { userId: string } }>('POST', '/auth/signup', payload);
-  return { status: response.status, userId: response.body?.data?.userId, payload };
+  return signupUser(context.fastify, overrides);
 }
 
-async function verify(email = CREDENTIALS.email): Promise<Tokens> {
-  const response = await api<{ data: { tokens: Tokens } }>('POST', '/auth/verify-otp', {
-    email,
-    code: OTP,
-  });
-  return response.body.data.tokens;
+function verify(email = CREDENTIALS.email): Promise<Tokens> {
+  return verifyOtp(context.fastify, email);
 }
 
 async function onboard(): Promise<Tokens> {
@@ -66,31 +40,18 @@ async function onboard(): Promise<Tokens> {
 }
 
 beforeAll(async () => {
-  process.env.DATABASE_URL = TEST_DATABASE_URL;
-  process.env.JWT_ACCESS_SECRET = 'test-access-secret';
-
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(OTP_CODE_GENERATOR)
-    .useValue(() => OTP)
-    .compile();
-
-  app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
-  app.setGlobalPrefix('v1');
-  await app.init();
-  await app.getHttpAdapter().getInstance().ready();
-
-  fastify = app.getHttpAdapter().getInstance();
-  prisma = app.get(PrismaService);
-  limiter = app.get(RateLimiter);
+  context = await createTestContext();
+  prisma = context.prisma;
 }, 60_000);
 
 afterAll(async () => {
-  await app?.close();
+  if (context) {
+    await destroyTestContext(context);
+  }
 });
 
 beforeEach(async () => {
-  limiter.reset();
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE "users" CASCADE');
+  await resetTestState(context);
 });
 
 describe('signup (A1)', () => {

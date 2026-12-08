@@ -266,6 +266,16 @@ describe('KYC endpoints', () => {
     });
     expect(mismatch.body.matched).toBe(false);
   });
+
+  it('simulates KYC failures and name mismatches', async () => {
+    await call('POST', '/__admin/scenario', { kyc: { bvnVerified: false } });
+    const bvn = await call<{ verified: boolean }>('POST', '/kyc/bvn', { bvn: '12345678901' });
+    expect(bvn.body.verified).toBe(false);
+
+    await call('POST', '/__admin/scenario', { kyc: { ninName: 'JOHN DOE' } });
+    const nin = await call<{ legal_name: string }>('POST', '/kyc/nin', { nin: '12345678901' });
+    expect(nin.body.legal_name).toBe('JOHN DOE');
+  });
 });
 
 describe('webhook delivery', () => {

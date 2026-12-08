@@ -43,6 +43,12 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         charge?: ChargeScenario;
         transfer?: TransferScenario;
         pendingMinutes?: number;
+        kyc?: {
+          bvnVerified?: boolean;
+          ninVerified?: boolean;
+          bvnName?: string | null;
+          ninName?: string | null;
+        };
       },
     );
     return { status: true, scenario: state.scenario };

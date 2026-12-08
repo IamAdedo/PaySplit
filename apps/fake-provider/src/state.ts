@@ -9,6 +9,12 @@ export type Scenario = {
   charge: ChargeScenario;
   transfer: TransferScenario;
   pendingMinutes: number;
+  kyc: {
+    bvnVerified: boolean;
+    ninVerified: boolean;
+    bvnName: string | null;
+    ninName: string | null;
+  };
 };
 
 export type MandateRecord = {
@@ -71,6 +77,12 @@ function createState(): FakeProviderState {
       charge: 'success',
       transfer: 'success',
       pendingMinutes: 0,
+      kyc: {
+        bvnVerified: true,
+        ninVerified: true,
+        bvnName: 'SALARIED SOLA',
+        ninName: 'SALARIED SOLA',
+      },
     },
     webhookTarget: null,
     mandates: new Map(),
@@ -105,9 +117,11 @@ export function updateScenario(update: {
   charge?: ChargeScenario;
   transfer?: TransferScenario;
   pendingMinutes?: number;
+  kyc?: Partial<Scenario['kyc']>;
 }): void {
   if (update.mandate) Object.assign(state.scenario.mandate, update.mandate);
   if (update.charge) state.scenario.charge = update.charge;
   if (update.transfer) state.scenario.transfer = update.transfer;
   if (update.pendingMinutes !== undefined) state.scenario.pendingMinutes = update.pendingMinutes;
+  if (update.kyc) Object.assign(state.scenario.kyc, update.kyc);
 }
