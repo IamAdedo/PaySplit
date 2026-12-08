@@ -529,9 +529,10 @@ refund, and worker crash-resume scenarios.
 
 ### Q10.8 What E2E tests are planned?
 
-Playwright journeys: onboarding to active mandate, rules builder preview, a full
-₦600,000 cycle, pause/skip/cancel, and admin retry. They run against the web app
-once M3 lands.
+Playwright runs the browser journeys against the real API and fake provider.
+The onboarding journey (signup → OTP → KYC → bank link → mandate → dashboard)
+now passes; the rules-builder preview, a full ₦600,000 cycle, pause/skip/cancel
+and admin retry journeys are added as those features land (T3.2–T3.3).
 
 ---
 
