@@ -10,6 +10,7 @@ import {
 import type { AddressInput, MandateState } from '@paysplit/shared';
 
 import { PrismaService } from '../../prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PAYMENT_PROVIDER } from '../providers/providers.module';
 
 @Injectable()
@@ -18,6 +19,7 @@ export class MandatesService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PAYMENT_PROVIDER) private readonly payment: PaymentProvider,
     @Inject(FieldEncryption) private readonly encryption: FieldEncryption,
+    @Inject(NotificationsService) private readonly notifications: NotificationsService,
   ) {}
 
   async createMandate(
@@ -140,9 +142,12 @@ export class MandatesService {
         where: { userId, status: { notIn: [...CYCLE_TERMINAL_STATES] } },
         data: { status: 'canceled' },
       });
-      await tx.notification.create({
-        data: { userId, channel: 'email', template: 'mandate_revoked', status: 'pending' },
-      });
+    });
+
+    await this.notifications.notify({
+      userId,
+      template: 'mandate_revoked',
+      channels: ['email'],
     });
 
     return { status: 'revoked' };

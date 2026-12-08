@@ -4,6 +4,8 @@
 
 PaySplit is a Nigerian fintech web application that automatically splits a user's incoming salary every pay cycle across savings accounts and transfers to other people—based on rules defined once—while recording every movement in an immutable, double-entry ledger.
 
+> **Implementation status (Dec 2026):** backend milestones M0–M2 are implemented and tested (domain packages, ledger, provider adapters, fake provider, auth, KYC, banking/mandates, destinations/plans, cycles, worker engine and reconciliation). The Next.js web app (`apps/web`, M3) is next. The commands below reflect what exists today.
+
 ---
 
 ## 1. Overview & Architectural Approach
@@ -128,35 +130,34 @@ FEATURE_AUTO_START="false"
 docker compose -f infra/docker-compose.yml up -d postgres redis
 ```
 
-### Step 4: Run Database Migrations & Seed Demo Data
+### Step 4: Run Database Migrations
 
 ```bash
-pnpm --filter @paysplit/api prisma migrate dev
-pnpm --filter @paysplit/api prisma db seed
+# Applies all Prisma migrations (schema, ledger zero-sum trigger, auth tables) to local Postgres
+pnpm --filter @paysplit/api db:migrate
+
+# Demo seed data is added in T6.2
 ```
 
 ---
 
 ## 5. How to Run the Application
 
-### Option A: Run All Services Locally (Recommended for Development)
+### Option A: Run Services Locally (Recommended for Development)
 
-Start the web app, API server, background worker, and fake provider concurrently from the workspace root:
-
-```bash
-pnpm dev
-```
-
-Or run each service in its own terminal:
+Build the workspace once, then run each service in its own terminal:
 
 ```bash
-pnpm --filter @paysplit/fake-provider dev   # Simulated Paystack/KYC/Bank feed on :4010
-pnpm --filter @paysplit/api dev             # NestJS REST API & OpenAPI docs on :4000
-pnpm --filter @paysplit/worker dev          # BullMQ cycle scheduler & payout worker
-pnpm --filter @paysplit/web dev             # Next.js web app & admin console on :3000
+pnpm build
+
+node apps/fake-provider/dist/server.js   # Simulated Paystack/KYC/Bank feed on :4010
+node apps/api/dist/main.js              # NestJS REST API on :4000
+node apps/worker/dist/main.js           # BullMQ cycle scheduler & payout worker (needs Redis)
 ```
 
-### Option B: Run Full Stack via Docker Compose
+Hot-reload dev servers (`pnpm dev`) and the Next.js web app arrive with M3.
+
+### Option B: Run the Stack via Docker Compose
 
 ```bash
 docker compose -f infra/docker-compose.yml up --build
@@ -183,7 +184,8 @@ pnpm test
 pnpm --filter @paysplit/shared test:cov
 pnpm --filter @paysplit/ledger test:cov
 
-# Run API & worker integration tests against real PostgreSQL & Redis (Testcontainers)
+# Run API & worker integration tests against real PostgreSQL (migrated paysplit_test DB;
+# TEST_DATABASE_URL can point at Testcontainers or a CI service container)
 pnpm --filter @paysplit/api test:int
 pnpm --filter @paysplit/worker test:int
 

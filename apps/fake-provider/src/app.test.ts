@@ -278,6 +278,31 @@ describe('KYC endpoints', () => {
   });
 });
 
+describe('notification endpoints', () => {
+  it('records SMS and email deliveries and can fail them', async () => {
+    const email = await call<{ data: { status: string } }>('POST', '/email/send', {
+      to: 'user@example.test',
+      subject: 'Hi',
+      text: 'Hello',
+    });
+    expect(email.body.data.status).toBe('sent');
+    const sms = await call<{ data: { status: string } }>('POST', '/sms/send', {
+      to: '+2348012345678',
+      message: 'Hi',
+    });
+    expect(sms.body.data.status).toBe('sent');
+
+    const messages = await call<{ data: Array<{ channel: string }> }>('GET', '/__admin/messages');
+    expect(messages.body.data.map((message) => message.channel)).toEqual(['email', 'sms']);
+
+    await call('POST', '/__admin/scenario', { email: 'failed' });
+    expect(
+      (await call('POST', '/email/send', { to: 'user@example.test', subject: 'Hi' })).status,
+    ).toBe(502);
+    expect((await call('POST', '/sms/send', { to: 'only-to' })).status).toBe(400);
+  });
+});
+
 describe('webhook delivery', () => {
   it('signs Paystack webhooks verifiably', async () => {
     await call('POST', '/customer/authorization/initialize', { email: 'user@example.test' });

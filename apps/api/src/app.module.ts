@@ -8,6 +8,7 @@ import { CyclesModule } from './modules/cycles/cycles.module';
 import { DestinationsModule } from './modules/destinations/destinations.module';
 import { KycModule } from './modules/kyc/kyc.module';
 import { MandatesModule } from './modules/mandates/mandates.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
@@ -25,6 +26,7 @@ import { PrismaModule } from './prisma.module';
     DestinationsModule,
     PlansModule,
     CyclesModule,
+    NotificationsModule,
     WebhooksModule,
   ],
   controllers: [HealthController],

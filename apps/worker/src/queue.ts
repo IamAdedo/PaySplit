@@ -5,6 +5,7 @@ import { executeDueCycles, scheduleDueCycles } from './scheduler';
 import { processFailedPayouts } from './retry';
 import { reconcileDaily } from './reconciliation';
 import { executeCycle } from './executor';
+import { dispatchPendingNotifications } from './notification-dispatcher';
 
 export const CYCLE_QUEUE = 'cycles';
 
@@ -42,6 +43,11 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
     { every: 24 * 60 * 60_000 },
     { name: 'reconcile-daily' },
   );
+  await queue.upsertJobScheduler(
+    'dispatch-notifications',
+    { every: 60_000 },
+    { name: 'dispatch-notifications' },
+  );
 
   const worker = new Worker(
     CYCLE_QUEUE,
@@ -55,6 +61,8 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
           return processFailedPayouts(deps);
         case 'reconcile-daily':
           return reconcileDaily(deps);
+        case 'dispatch-notifications':
+          return dispatchPendingNotifications(deps);
         case 'execute-cycle': {
           const data = job.data as { cycleId: string };
           return executeCycle(deps, data.cycleId);

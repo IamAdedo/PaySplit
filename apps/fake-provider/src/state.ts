@@ -3,12 +3,15 @@ import type { BankTransaction } from '@paysplit/providers';
 export type ChargeScenario = 'success' | 'insufficient_funds' | 'declined' | 'timeout';
 export type TransferScenario = 'success' | 'pending' | 'failed' | 'reversed';
 export type MandateScenario = 'created' | 'authorized' | 'active' | 'failed';
+export type DeliveryScenario = 'sent' | 'failed';
 
 export type Scenario = {
   mandate: { status: MandateScenario; delayMs: number };
   charge: ChargeScenario;
   transfer: TransferScenario;
   pendingMinutes: number;
+  sms: DeliveryScenario;
+  email: DeliveryScenario;
   kyc: {
     bvnVerified: boolean;
     ninVerified: boolean;
@@ -52,6 +55,14 @@ export type WebhookEntry = {
 
 export type BankFeedEntry = BankTransaction & { accountRef: string };
 
+export type DeliveredMessage = {
+  channel: 'sms' | 'email';
+  to: string;
+  subject?: string;
+  body: string;
+  sentAt: string;
+};
+
 export type WebhookTarget = {
   url: string;
   paystackSecret: string;
@@ -68,6 +79,7 @@ export type FakeProviderState = {
   webhooks: WebhookEntry[];
   bankFeed: BankFeedEntry[];
   bankFeedBalanceKobo: number;
+  messages: DeliveredMessage[];
 };
 
 function createState(): FakeProviderState {
@@ -77,6 +89,8 @@ function createState(): FakeProviderState {
       charge: 'success',
       transfer: 'success',
       pendingMinutes: 0,
+      sms: 'sent',
+      email: 'sent',
       kyc: {
         bvnVerified: true,
         ninVerified: true,
@@ -92,6 +106,7 @@ function createState(): FakeProviderState {
     webhooks: [],
     bankFeed: [],
     bankFeedBalanceKobo: 0,
+    messages: [],
   };
 }
 
@@ -109,6 +124,7 @@ export function resetState(): void {
   state.webhooks.length = 0;
   state.bankFeed.length = 0;
   state.bankFeedBalanceKobo = 0;
+  state.messages.length = 0;
 }
 
 /** Merge a partial scenario update. */
@@ -117,11 +133,15 @@ export function updateScenario(update: {
   charge?: ChargeScenario;
   transfer?: TransferScenario;
   pendingMinutes?: number;
+  sms?: DeliveryScenario;
+  email?: DeliveryScenario;
   kyc?: Partial<Scenario['kyc']>;
 }): void {
   if (update.mandate) Object.assign(state.scenario.mandate, update.mandate);
   if (update.charge) state.scenario.charge = update.charge;
   if (update.transfer) state.scenario.transfer = update.transfer;
   if (update.pendingMinutes !== undefined) state.scenario.pendingMinutes = update.pendingMinutes;
+  if (update.sms) state.scenario.sms = update.sms;
+  if (update.email) state.scenario.email = update.email;
   if (update.kyc) Object.assign(state.scenario.kyc, update.kyc);
 }

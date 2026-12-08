@@ -22,7 +22,7 @@ export class OtpService {
     @Inject(OTP_CODE_GENERATOR) private readonly generateCode: OtpCodeGenerator,
   ) {}
 
-  async request(userId: string, purpose: string): Promise<{ expiresAt: Date }> {
+  async request(userId: string, purpose: string): Promise<{ expiresAt: Date; code: string }> {
     const recentSends = await this.prisma.otpCode.count({
       where: { userId, purpose, createdAt: { gte: new Date(Date.now() - OTP_RESEND_WINDOW_MS) } },
     });
@@ -40,16 +40,17 @@ export class OtpService {
     });
 
     const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
+    const code = this.generateCode();
     await this.prisma.otpCode.create({
       data: {
         userId,
         channel: 'email',
         purpose,
-        codeHash: this.hashCode(userId, this.generateCode()),
+        codeHash: this.hashCode(userId, code),
         expiresAt,
       },
     });
-    return { expiresAt };
+    return { expiresAt, code };
   }
 
   async verify(userId: string, purpose: string, code: string): Promise<void> {

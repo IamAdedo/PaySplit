@@ -7,6 +7,7 @@ export * from './encryption';
 export * from './kyc';
 export * from './machines';
 export * from './money';
+export * from './notifications';
 export * from './period';
 export * from './planning';
 export * from './state-machine';

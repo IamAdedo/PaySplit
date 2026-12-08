@@ -1,6 +1,16 @@
 import type { PrismaClient } from '@prisma/client';
-import { HttpBankDataProvider, HttpPaymentProvider } from '@paysplit/providers';
-import type { BankDataProvider, PaymentProvider } from '@paysplit/providers';
+import {
+  HttpBankDataProvider,
+  HttpEmailProvider,
+  HttpPaymentProvider,
+  HttpSmsProvider,
+} from '@paysplit/providers';
+import type {
+  BankDataProvider,
+  EmailProvider,
+  PaymentProvider,
+  SmsProvider,
+} from '@paysplit/providers';
 import { FieldEncryption } from '@paysplit/shared';
 
 import { createPrismaClient } from './prisma';
@@ -12,6 +22,8 @@ export type WorkerDeps = {
   prisma: PrismaClient;
   payment: PaymentProvider;
   bankData: BankDataProvider;
+  sms: SmsProvider;
+  email: EmailProvider;
   encryption: FieldEncryption;
   getBalance: BalanceChecker;
   now: () => Date;
@@ -31,6 +43,8 @@ export function createWorkerDeps(env: NodeJS.ProcessEnv = process.env): WorkerDe
     prisma,
     payment: new HttpPaymentProvider({ baseUrl }),
     bankData,
+    sms: new HttpSmsProvider({ baseUrl }),
+    email: new HttpEmailProvider({ baseUrl }),
     encryption: new FieldEncryption(env.FIELD_ENCRYPTION_KEY ?? ''),
     getBalance: async (userId) => {
       const link = await prisma.bankLink.findFirst({

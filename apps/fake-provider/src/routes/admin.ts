@@ -48,6 +48,8 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         bvnName?: string | null;
         ninName?: string | null;
       };
+      sms?: 'sent' | 'failed';
+      email?: 'sent' | 'failed';
     };
     updateScenario(body);
     if (body.mandate?.status) {
@@ -78,6 +80,8 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/__admin/webhooks', async () => ({ status: true, data: state.webhooks }));
+
+  app.get('/__admin/messages', async () => ({ status: true, data: state.messages }));
 
   app.post('/__admin/transfer/status', async (request, reply) => {
     const body = request.body as {

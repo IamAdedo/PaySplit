@@ -84,6 +84,36 @@ describe('signup (A1)', () => {
     const response = await signup({ password: 'password123' });
     expect(response.status).toBe(400);
   });
+
+  it('delivers the signup OTP to email and SMS through the notification adapters', async () => {
+    await signup();
+
+    const response = await context.fakeProvider.inject({
+      method: 'GET',
+      url: '/__admin/messages',
+    });
+    const messages = (response.json() as { data: Array<{ channel: string; body: string }> }).data;
+    expect(messages.map((message) => message.channel).sort()).toEqual(['email', 'sms']);
+    for (const message of messages) {
+      expect(message.body).toContain(OTP);
+    }
+
+    const rows = await prisma.notification.findMany();
+    expect(rows.map((row) => row.status)).toEqual(['sent', 'sent']);
+  });
+
+  it('never blocks signup when notification delivery fails (G1)', async () => {
+    await context.fakeProvider.inject({
+      method: 'POST',
+      url: '/__admin/scenario',
+      payload: { email: 'failed', sms: 'failed' },
+    });
+    const response = await signup();
+    expect(response.status).toBe(201);
+
+    const rows = await prisma.notification.findMany();
+    expect(rows.map((row) => row.status)).toEqual(['failed', 'failed']);
+  });
 });
 
 describe('OTP verification (A1)', () => {

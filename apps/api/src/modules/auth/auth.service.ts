@@ -12,6 +12,7 @@ import type { User } from '@prisma/client';
 import type { LoginInput, SignupInput, VerifyOtpInput } from '@paysplit/shared';
 
 import { PrismaService } from '../../prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { BREACHED_PASSWORD_CHECKER } from './auth.constants';
 import type { BreachedPasswordChecker } from './auth.constants';
 import { OtpService } from './otp.service';
@@ -52,6 +53,7 @@ export class AuthService {
     @Inject(OtpService) private readonly otp: OtpService,
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(BREACHED_PASSWORD_CHECKER) private readonly breached: BreachedPasswordChecker,
+    @Inject(NotificationsService) private readonly notifications: NotificationsService,
   ) {}
 
   async signup(input: SignupInput): Promise<{ userId: string; otpExpiresAt: Date }> {
@@ -77,7 +79,13 @@ export class AuthService {
       },
     });
 
-    const { expiresAt } = await this.otp.request(user.id, 'signup');
+    const { expiresAt, code } = await this.otp.request(user.id, 'signup');
+    await this.notifications.notify({
+      userId: user.id,
+      template: 'otp_signup',
+      channels: ['email', 'sms'],
+      data: { code },
+    });
     return { userId: user.id, otpExpiresAt: expiresAt };
   }
 
@@ -86,7 +94,14 @@ export class AuthService {
     if (!user) {
       throw new BadRequestException('no account for this email');
     }
-    return this.otp.request(user.id, 'signup');
+    const { expiresAt, code } = await this.otp.request(user.id, 'signup');
+    await this.notifications.notify({
+      userId: user.id,
+      template: 'otp_signup',
+      channels: ['email', 'sms'],
+      data: { code },
+    });
+    return { expiresAt };
   }
 
   async verifyOtp(input: VerifyOtpInput): Promise<AuthResult> {

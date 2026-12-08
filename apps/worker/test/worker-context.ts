@@ -2,7 +2,12 @@ import type { AddressInfo } from 'node:net';
 
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
-import { HttpBankDataProvider, HttpPaymentProvider } from '@paysplit/providers';
+import {
+  HttpBankDataProvider,
+  HttpEmailProvider,
+  HttpPaymentProvider,
+  HttpSmsProvider,
+} from '@paysplit/providers';
 import { FieldEncryption } from '@paysplit/shared';
 import type { FastifyInstance } from 'fastify';
 
@@ -38,6 +43,8 @@ export function buildTestDeps(input: {
     prisma: input.prisma,
     payment: new HttpPaymentProvider({ baseUrl: input.baseUrl }),
     bankData: new HttpBankDataProvider({ baseUrl: input.baseUrl }),
+    sms: new HttpSmsProvider({ baseUrl: input.baseUrl }),
+    email: new HttpEmailProvider({ baseUrl: input.baseUrl }),
     encryption: new FieldEncryption('worker-test-key'),
     getBalance: async () => input.getBalance(),
     now: input.now,

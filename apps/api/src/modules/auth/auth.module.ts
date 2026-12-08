@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthRateLimitGuard } from '../../common/rate-limit.guard';
 import { RateLimiter } from '../../common/rate-limiter';
 import { JwtAuthGuard } from '../../common/jwt-auth.guard';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { BREACHED_PASSWORD_CHECKER, OTP_CODE_GENERATOR } from './auth.constants';
@@ -16,6 +17,7 @@ import { MeController } from './me.controller';
 
 @Module({
   imports: [
+    NotificationsModule,
     JwtModule.registerAsync({
       useFactory: () => ({
         secret: process.env.JWT_ACCESS_SECRET ?? 'dev-access-secret-change-me',

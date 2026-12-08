@@ -1,9 +1,24 @@
 import { Global, Module } from '@nestjs/common';
-import { HttpKycProvider, HttpPaymentProvider } from '@paysplit/providers';
-import type { KycProvider, PaymentProvider } from '@paysplit/providers';
+import {
+  HttpBankDataProvider,
+  HttpEmailProvider,
+  HttpKycProvider,
+  HttpPaymentProvider,
+  HttpSmsProvider,
+} from '@paysplit/providers';
+import type {
+  BankDataProvider,
+  EmailProvider,
+  KycProvider,
+  PaymentProvider,
+  SmsProvider,
+} from '@paysplit/providers';
 
 export const KYC_PROVIDER = Symbol('KYC_PROVIDER');
 export const PAYMENT_PROVIDER = Symbol('PAYMENT_PROVIDER');
+export const BANK_DATA_PROVIDER = Symbol('BANK_DATA_PROVIDER');
+export const SMS_PROVIDER = Symbol('SMS_PROVIDER');
+export const EMAIL_PROVIDER = Symbol('EMAIL_PROVIDER');
 
 function fakeProviderUrl(): string {
   return process.env.FAKE_PROVIDER_URL ?? 'http://localhost:4010';
@@ -24,7 +39,19 @@ function fakeProviderUrl(): string {
       provide: PAYMENT_PROVIDER,
       useFactory: (): PaymentProvider => new HttpPaymentProvider({ baseUrl: fakeProviderUrl() }),
     },
+    {
+      provide: BANK_DATA_PROVIDER,
+      useFactory: (): BankDataProvider => new HttpBankDataProvider({ baseUrl: fakeProviderUrl() }),
+    },
+    {
+      provide: SMS_PROVIDER,
+      useFactory: (): SmsProvider => new HttpSmsProvider({ baseUrl: fakeProviderUrl() }),
+    },
+    {
+      provide: EMAIL_PROVIDER,
+      useFactory: (): EmailProvider => new HttpEmailProvider({ baseUrl: fakeProviderUrl() }),
+    },
   ],
-  exports: [KYC_PROVIDER, PAYMENT_PROVIDER],
+  exports: [KYC_PROVIDER, PAYMENT_PROVIDER, BANK_DATA_PROVIDER, SMS_PROVIDER, EMAIL_PROVIDER],
 })
 export class ProvidersModule {}
