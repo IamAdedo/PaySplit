@@ -4,8 +4,10 @@ import { CommonModule } from './common/common.module';
 import { HealthController } from './health.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { BankingModule } from './modules/banking/banking.module';
+import { DestinationsModule } from './modules/destinations/destinations.module';
 import { KycModule } from './modules/kyc/kyc.module';
 import { MandatesModule } from './modules/mandates/mandates.module';
+import { PlansModule } from './modules/plans/plans.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { PrismaModule } from './prisma.module';
 
@@ -18,6 +20,8 @@ import { PrismaModule } from './prisma.module';
     KycModule,
     BankingModule,
     MandatesModule,
+    DestinationsModule,
+    PlansModule,
   ],
   controllers: [HealthController],
 })

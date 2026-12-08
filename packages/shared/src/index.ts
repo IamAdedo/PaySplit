@@ -6,4 +6,5 @@ export * from './errors';
 export * from './kyc';
 export * from './machines';
 export * from './money';
+export * from './planning';
 export * from './state-machine';
