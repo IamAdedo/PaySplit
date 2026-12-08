@@ -87,6 +87,21 @@ async function request<T>(
   return payload as T;
 }
 
+async function requestText(path: string, options: { accessToken?: string } = {}): Promise<string> {
+  const response = await fetch(`${API_URL}${path}`, {
+    headers: options.accessToken ? { authorization: `Bearer ${options.accessToken}` } : {},
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      extractMessage(text ? JSON.parse(text) : undefined) ??
+        `Request failed with status ${response.status}`,
+    );
+  }
+  return text;
+}
+
 export const tokenStorage = {
   get(): AuthTokens | null {
     if (typeof window === 'undefined') {
@@ -179,6 +194,32 @@ export const api = {
       method: 'POST',
       accessToken,
     }),
+  cycles: (accessToken: string) => request<{ data: CycleSummary[] }>('/cycles', { accessToken }),
+  cycle: (accessToken: string, id: string) =>
+    request<{ data: CycleDetail }>(`/cycles/${id}`, { accessToken }),
+  runNow: (accessToken: string, incomeKobo?: number) =>
+    request<{ data: { cycleId: string; created: boolean } }>('/cycles/run-now', {
+      method: 'POST',
+      body: { incomeKobo },
+      accessToken,
+    }),
+  skipCycle: (accessToken: string) =>
+    request<{ data: { id: string; status: string } }>('/cycles/skip', {
+      method: 'POST',
+      accessToken,
+    }),
+  cancelCycle: (accessToken: string, id: string) =>
+    request<{ data: { id: string; status: string } }>(`/cycles/${id}/cancel`, {
+      method: 'POST',
+      accessToken,
+    }),
+  exportCsv: (accessToken: string, range: { from?: string; to?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (range.from) query.set('from', range.from);
+    if (range.to) query.set('to', range.to);
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return requestText(`/ledger/export.csv${suffix}`, { accessToken });
+  },
 };
 
 export type Destination = {
@@ -220,4 +261,36 @@ export type AllocationPreview = {
   totalFeesKobo: number;
   totalDebitKobo: number;
   remainderKobo: number;
+};
+
+export type CycleSummary = {
+  id: string;
+  period: string;
+  status: string;
+  incomeKobo: number;
+  totalDebitKobo: number;
+  executeAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+};
+
+export type CycleDetail = {
+  id: string;
+  period: string;
+  status: string;
+  incomeKobo: number;
+  totalDebitKobo: number;
+  executeAt: string | null;
+  completedAt: string | null;
+  lines: Array<{
+    id: string;
+    ruleId: string;
+    destinationId: string;
+    desiredKobo: number;
+    payoutKobo: number;
+    feeKobo: number;
+    status: string;
+  }>;
+  debits: Array<{ id: string; reference: string; amountKobo: number; status: string }>;
+  payouts: Array<{ id: string; reference: string; amountKobo: number; status: string }>;
 };

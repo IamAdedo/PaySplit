@@ -4,9 +4,10 @@ A comprehensive interview-style question bank about PaySplit: the product, the
 architecture, every major tool choice, and the reasoning behind it. Answers are
 written to be simple to explain out loud but technically precise.
 
-> **Status note (Dec 2026):** backend milestones M0–M2 are implemented and
-> tested. The web app (M3), detection layers (M5) and deployment (M6) are in
-> progress. Answers distinguish what exists today from what is planned.
+> **Status note (Dec 2026):** backend milestones M0–M2 and the M3 web app
+> are implemented and tested. Detection layers (M5), hardening/admin (M4) and
+> deployment (M6) are in progress. Answers distinguish what exists today from
+> what is planned.
 
 ---
 
@@ -530,9 +531,11 @@ refund, and worker crash-resume scenarios.
 ### Q10.8 What E2E tests are planned?
 
 Playwright runs the browser journeys against the real API and fake provider.
-The onboarding journey (signup → OTP → KYC → bank link → mandate → dashboard)
-now passes; the rules-builder preview, a full ₦600,000 cycle, pause/skip/cancel
-and admin retry journeys are added as those features land (T3.2–T3.3).
+Three journeys pass today: onboarding (signup → OTP → KYC → bank link →
+mandate → dashboard), the rules builder (destination, live preview, save,
+activate), and a full simulated cycle (run now → worker tick → completed
+history → CSV export with balanced totals). Pause/skip/cancel and admin retry
+journeys are added as those flows land.
 
 ---
 

@@ -12,6 +12,9 @@ export function AppNav() {
       <Link href="/destinations" className="hover:text-slate-900">
         Destinations
       </Link>
+      <Link href="/cycles" className="hover:text-slate-900">
+        Cycles
+      </Link>
     </nav>
   );
 }

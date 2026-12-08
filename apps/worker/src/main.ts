@@ -1,8 +1,21 @@
 import { createWorkerDeps } from './deps';
+import { executeDueCycles, scheduleDueCycles } from './scheduler';
+import { processFailedPayouts } from './retry';
+import { dispatchPendingNotifications } from './notification-dispatcher';
 import { startWorkers } from './queue';
 
 async function main(): Promise<void> {
   const deps = createWorkerDeps();
+
+  if (process.argv.includes('--once')) {
+    await scheduleDueCycles(deps);
+    await executeDueCycles(deps);
+    await processFailedPayouts(deps);
+    await dispatchPendingNotifications(deps);
+    await deps.prisma.$disconnect();
+    return;
+  }
+
   const stop = await startWorkers(deps);
 
   const shutdown = async (): Promise<void> => {
