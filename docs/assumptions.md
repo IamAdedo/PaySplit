@@ -87,3 +87,15 @@ These tables had no column list in the canonical PRD; they were given minimal
 columns from PRD v0 §10 plus `created_at` timestamps (and `updated_at` where
 rows are mutable). `idempotency_keys` uses a composite `(scope, key)` primary
 key because the PRD lists no surrogate id.
+
+## A-012 — KYC identifier storage and name-mismatch rule
+
+**Area:** PRD A3 ("verified legal name stored; name mismatch above threshold
+blocks activation; raw BVN/NIN never logged")
+Raw BVN and NIN are never persisted, returned or logged: only keyed
+HMAC-SHA256 hashes (`bvn_hash`, `nin_hash`) using `FIELD_ENCRYPTION_KEY`. Since
+v1 collects no separate profile name, the mismatch check compares the legal
+name returned for the BVN against the one returned for the NIN using
+token-overlap similarity; below 0.8 the user is set to `kyc_status =
+'name_mismatch'` and the request is rejected. A provider rejection sets
+`kyc_status = 'failed'`. Plan activation (T2.5) must require `verified`.
