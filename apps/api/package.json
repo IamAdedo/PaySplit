@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
+    "db:seed": "tsx prisma/seed.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "test:int": "vitest run --config vitest.integration.config.ts"
@@ -18,7 +19,8 @@
     "@nestjs/testing": "^12.6.3",
     "@paysplit/config": "workspace:*",
     "@types/pg": "^8.23.1",
-    "prisma": "7.10.1"
+    "prisma": "7.10.1",
+    "tsx": "^4.23.15"
   },
   "dependencies": {
     "@fastify/helmet": "^13.2.1",
