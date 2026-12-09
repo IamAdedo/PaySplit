@@ -254,6 +254,84 @@ describe('login (A2, S3)', () => {
     expect(user.failedLoginAttempts).toBe(0);
     expect(user.lockedUntil).toBeNull();
   });
+
+  it('honours remember-me for the refresh-token lifetime', async () => {
+    await onboard();
+
+    await api('POST', '/auth/login', {
+      email: CREDENTIALS.email,
+      password: CREDENTIALS.password,
+      remember: false,
+    });
+    const session = await prisma.refreshToken.findFirstOrThrow({
+      orderBy: { createdAt: 'desc' },
+    });
+    const sessionDays = (session.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000);
+    expect(sessionDays).toBeLessThan(1.5);
+
+    await api('POST', '/auth/login', {
+      email: CREDENTIALS.email,
+      password: CREDENTIALS.password,
+      remember: true,
+    });
+    const remembered = await prisma.refreshToken.findFirstOrThrow({
+      orderBy: { createdAt: 'desc' },
+    });
+    const rememberedDays = (remembered.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000);
+    expect(rememberedDays).toBeGreaterThan(29);
+  });
+
+  it('resets the password with an OTP and revokes existing sessions', async () => {
+    const tokens = await onboard();
+
+    expect((await api('POST', '/auth/forgot-password', { email: CREDENTIALS.email })).status).toBe(
+      200,
+    );
+    expect(
+      (await api('POST', '/auth/forgot-password', { email: 'nobody@example.test' })).status,
+    ).toBe(200);
+
+    expect(
+      (
+        await api('POST', '/auth/reset-password', {
+          email: CREDENTIALS.email,
+          code: '000000',
+          password: 'new-horse-battery',
+        })
+      ).status,
+    ).toBe(400);
+
+    expect(
+      (
+        await api('POST', '/auth/reset-password', {
+          email: CREDENTIALS.email,
+          code: OTP,
+          password: 'new-horse-battery',
+        })
+      ).status,
+    ).toBe(200);
+
+    expect(
+      (
+        await api('POST', '/auth/login', {
+          email: CREDENTIALS.email,
+          password: CREDENTIALS.password,
+        })
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await api('POST', '/auth/login', {
+          email: CREDENTIALS.email,
+          password: 'new-horse-battery',
+        })
+      ).status,
+    ).toBe(200);
+
+    expect((await api('POST', '/auth/refresh', { refreshToken: tokens.refreshToken })).status).toBe(
+      401,
+    );
+  });
 });
 
 describe('step-up verification (S8)', () => {

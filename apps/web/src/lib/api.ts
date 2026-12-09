@@ -133,8 +133,15 @@ export const api = {
     }),
   verifyOtp: (body: { email: string; code: string }) =>
     request<{ data: AuthResult }>('/auth/verify-otp', { method: 'POST', body }),
-  login: (body: { email: string; password: string }) =>
+  login: (body: { email: string; password: string; remember?: boolean }) =>
     request<{ data: AuthResult }>('/auth/login', { method: 'POST', body }),
+  forgotPassword: (body: { email: string }) =>
+    request<{ data: { requested: boolean } }>('/auth/forgot-password', {
+      method: 'POST',
+      body,
+    }),
+  resetPassword: (body: { email: string; code: string; password: string }) =>
+    request<void>('/auth/reset-password', { method: 'POST', body }),
   me: (accessToken: string) => request<{ data: AuthUser }>('/me', { accessToken }),
   banks: () => request<{ data: Array<{ code: string; name: string }> }>('/banks'),
   createBankLink: (accessToken: string, body: { bankCode: string; accountNumber: string }) =>

@@ -1,16 +1,20 @@
 import { Body, Controller, HttpCode, HttpStatus, Inject, Post, UseGuards } from '@nestjs/common';
 import {
+  forgotPasswordSchema,
   loginSchema,
   refreshTokenSchema,
   resendOtpSchema,
+  resetPasswordSchema,
   signupSchema,
   stepUpVerifySchema,
   verifyOtpSchema,
 } from '@paysplit/shared';
 import type {
+  ForgotPasswordInput,
   LoginInput,
   RefreshTokenInput,
   ResendOtpInput,
+  ResetPasswordInput,
   SignupInput,
   StepUpVerifyInput,
   VerifyOtpInput,
@@ -50,6 +54,22 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async login(@Body(new ZodValidationPipe(loginSchema)) body: LoginInput) {
     return { data: await this.auth.login(body) };
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  async forgotPassword(
+    @Body(new ZodValidationPipe(forgotPasswordSchema)) body: ForgotPasswordInput,
+  ) {
+    return { data: await this.auth.forgotPassword(body.email) };
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  async resetPassword(
+    @Body(new ZodValidationPipe(resetPasswordSchema)) body: ResetPasswordInput,
+  ): Promise<void> {
+    await this.auth.resetPassword(body);
   }
 
   @Post('refresh')

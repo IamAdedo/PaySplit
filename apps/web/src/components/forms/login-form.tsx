@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Field } from '@/components/ui/field';
 import { api, tokenStorage } from '@/lib/api';
 
 export function LoginForm() {
@@ -33,36 +33,52 @@ export function LoginForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <div>
-        <label htmlFor="email" className="mb-1 block text-sm font-medium">
-          Email
-        </label>
-        <Input id="email" type="email" autoComplete="email" {...register('email')} />
-        {errors.email ? <p className="mt-1 text-xs text-red-600">{errors.email.message}</p> : null}
-      </div>
-      <div>
-        <label htmlFor="password" className="mb-1 block text-sm font-medium">
-          Password
-        </label>
-        <Input
+    <form onSubmit={onSubmit} className="space-y-5">
+      <div className="space-y-4">
+        <Field
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="Enter your email"
+          error={errors.email?.message}
+          {...register('email')}
+        />
+        <Field
           id="password"
+          label="Password"
           type="password"
           autoComplete="current-password"
+          placeholder="••••••"
+          error={errors.password?.message}
           {...register('password')}
         />
-        {errors.password ? (
-          <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
-        ) : null}
       </div>
+
+      <div className="flex items-center justify-between">
+        <label className="flex items-center gap-2 text-[14px] font-medium text-[#344054]">
+          <input
+            type="checkbox"
+            className="size-4 rounded-[4px] border border-[#d0d5dd] accent-[#33a7f5]"
+            {...register('remember')}
+          />
+          Remember for 30 days
+        </label>
+        <Link href="/forgot-password" className="text-[14px] font-medium text-[#33a7f5]">
+          Forgot password
+        </Link>
+      </div>
+
       {errors.root ? <p className="text-sm text-red-600">{errors.root.message}</p> : null}
-      <Button type="submit" disabled={isSubmitting} className="w-full">
+
+      <Button type="submit" variant="brand" disabled={isSubmitting} className="w-full">
         {isSubmitting ? 'Logging in…' : 'Log in'}
       </Button>
-      <p className="text-center text-sm text-slate-600">
-        New to PaySplit?{' '}
-        <Link className="underline" href="/signup">
-          Create an account
+
+      <p className="text-center text-[16px] text-[#6c6c6c]">
+        Don&apos;t have an account?{' '}
+        <Link href="/signup" className="font-semibold text-[#33a7f5] underline">
+          Create One
         </Link>
       </p>
     </form>

@@ -9,7 +9,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { User } from '@prisma/client';
-import type { LoginInput, SignupInput, VerifyOtpInput } from '@paysplit/shared';
+import type { LoginInput, ResetPasswordInput, SignupInput, VerifyOtpInput } from '@paysplit/shared';
 
 import { PrismaService } from '../../prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -18,6 +18,7 @@ import type { BreachedPasswordChecker } from './auth.constants';
 import { OtpService } from './otp.service';
 import { PasswordService } from './password.service';
 import { TokenService } from './token.service';
+import { SESSION_REFRESH_TOKEN_TTL_MS, REFRESH_TOKEN_TTL_MS } from './token.service';
 import type { AuthTokens } from './token.service';
 
 export const MAX_LOGIN_ATTEMPTS = 5;
@@ -150,7 +151,52 @@ export class AuthService {
       where: { id: user.id },
       data: { failedLoginAttempts: 0, lockedUntil: null },
     });
-    return { user: toPublicUser(user), tokens: await this.tokens.issue(user) };
+    return {
+      user: toPublicUser(user),
+      tokens: await this.tokens.issue(
+        user,
+        input.remember === false ? SESSION_REFRESH_TOKEN_TTL_MS : REFRESH_TOKEN_TTL_MS,
+      ),
+    };
+  }
+
+  /** Starts a password reset without revealing whether the account exists. */
+  async forgotPassword(email: string): Promise<{ requested: true }> {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (user) {
+      const { code } = await this.otp.request(user.id, 'password_reset');
+      await this.notifications.notify({
+        userId: user.id,
+        template: 'otp_reset',
+        channels: ['email', 'sms'],
+        data: { code },
+      });
+    }
+    return { requested: true };
+  }
+
+  /** Completes a password reset and revokes every existing session. */
+  async resetPassword(input: ResetPasswordInput): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { email: input.email } });
+    if (!user) {
+      throw new BadRequestException('invalid reset request');
+    }
+    await this.otp.verify(user.id, 'password_reset', input.code);
+    if (await this.breached.isBreached(input.password)) {
+      throw new BadRequestException('password has appeared in a breach, choose another');
+    }
+    const passwordHash = await this.passwords.hash(input.password);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null },
+      });
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    });
   }
 
   async refresh(refreshToken: string): Promise<AuthTokens> {

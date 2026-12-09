@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  forgotPasswordSchema,
   loginSchema,
   passwordSchema,
   refreshTokenSchema,
   resendOtpSchema,
+  resetPasswordSchema,
   signupSchema,
   stepUpVerifySchema,
   verifyOtpSchema,
@@ -35,6 +37,9 @@ describe('auth schemas', () => {
 
   it('validates login, OTP, resend and refresh payloads', () => {
     expect(loginSchema.safeParse({ email: 'user@example.test', password: 'x' }).success).toBe(true);
+    expect(
+      loginSchema.safeParse({ email: 'user@example.test', password: 'x', remember: true }).success,
+    ).toBe(true);
     expect(loginSchema.safeParse({ email: 'user@example.test', password: '' }).success).toBe(false);
 
     expect(verifyOtpSchema.safeParse({ email: 'user@example.test', code: '123456' }).success).toBe(
@@ -52,5 +57,31 @@ describe('auth schemas', () => {
     expect(refreshTokenSchema.safeParse({ refreshToken: '' }).success).toBe(false);
     expect(stepUpVerifySchema.safeParse({ code: '123456' }).success).toBe(true);
     expect(stepUpVerifySchema.safeParse({ code: '12345' }).success).toBe(false);
+  });
+
+  it('validates forgot/reset password payloads', () => {
+    expect(forgotPasswordSchema.safeParse({ email: 'user@example.test' }).success).toBe(true);
+    expect(forgotPasswordSchema.safeParse({ email: 'nope' }).success).toBe(false);
+    expect(
+      resetPasswordSchema.safeParse({
+        email: 'user@example.test',
+        code: '123456',
+        password: 'correct-horse-battery',
+      }).success,
+    ).toBe(true);
+    expect(
+      resetPasswordSchema.safeParse({
+        email: 'user@example.test',
+        code: '12345',
+        password: 'correct-horse-battery',
+      }).success,
+    ).toBe(false);
+    expect(
+      resetPasswordSchema.safeParse({
+        email: 'user@example.test',
+        code: '123456',
+        password: 'short',
+      }).success,
+    ).toBe(false);
   });
 });

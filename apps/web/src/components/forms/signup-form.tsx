@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Field } from '@/components/ui/field';
 import { api } from '@/lib/api';
 
 export function SignupForm() {
@@ -32,43 +32,47 @@ export function SignupForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <div>
-        <label htmlFor="email" className="mb-1 block text-sm font-medium">
-          Email
-        </label>
-        <Input id="email" type="email" autoComplete="email" {...register('email')} />
-        {errors.email ? <p className="mt-1 text-xs text-red-600">{errors.email.message}</p> : null}
-      </div>
-      <div>
-        <label htmlFor="phone" className="mb-1 block text-sm font-medium">
-          Phone
-        </label>
-        <Input id="phone" type="tel" placeholder="+2348012345678" {...register('phone')} />
-        {errors.phone ? <p className="mt-1 text-xs text-red-600">{errors.phone.message}</p> : null}
-      </div>
-      <div>
-        <label htmlFor="password" className="mb-1 block text-sm font-medium">
-          Password
-        </label>
-        <Input
+    <form onSubmit={onSubmit} className="space-y-5">
+      <div className="space-y-4">
+        <Field
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="Enter your email"
+          error={errors.email?.message}
+          {...register('email')}
+        />
+        <Field
+          id="phone"
+          label="Phone"
+          type="tel"
+          autoComplete="tel"
+          placeholder="+2348012345678"
+          error={errors.phone?.message}
+          {...register('phone')}
+        />
+        <Field
           id="password"
+          label="Password"
           type="password"
           autoComplete="new-password"
+          placeholder="At least 10 characters"
+          error={errors.password?.message}
           {...register('password')}
         />
-        {errors.password ? (
-          <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
-        ) : null}
       </div>
+
       {errors.root ? <p className="text-sm text-red-600">{errors.root.message}</p> : null}
-      <Button type="submit" disabled={isSubmitting} className="w-full">
+
+      <Button type="submit" variant="brand" disabled={isSubmitting} className="w-full">
         {isSubmitting ? 'Creating account…' : 'Create account'}
       </Button>
-      <p className="text-center text-sm text-slate-600">
+
+      <p className="text-center text-[16px] text-[#6c6c6c]">
         Already have an account?{' '}
-        <Link className="underline" href="/login">
-          Log in
+        <Link href="/login" className="font-semibold text-[#33a7f5] underline">
+          Sign in
         </Link>
       </p>
     </form>

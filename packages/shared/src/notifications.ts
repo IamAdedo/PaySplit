@@ -2,6 +2,7 @@ export type NotificationChannel = 'email' | 'sms';
 
 export type NotificationTemplate =
   | 'otp_signup'
+  | 'otp_reset'
   | 'otp_step_up'
   | 'cycle_upcoming'
   | 'salary_detected'
@@ -22,6 +23,11 @@ const TEMPLATES: Record<NotificationTemplate, TemplateDefinition> = {
     emailSubject: 'Verify your PaySplit account',
     emailBody: 'Your verification code is {code}. It expires in 10 minutes.',
     smsBody: 'PaySplit code: {code}. Expires in 10 minutes.',
+  },
+  otp_reset: {
+    emailSubject: 'Reset your PaySplit password',
+    emailBody: 'Use code {code} to reset your password. It expires in 10 minutes.',
+    smsBody: 'PaySplit reset code: {code}.',
   },
   otp_step_up: {
     emailSubject: 'Confirm it is you',

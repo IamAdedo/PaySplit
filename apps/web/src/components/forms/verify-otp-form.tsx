@@ -3,11 +3,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { verifyOtpSchema } from '@paysplit/shared';
 import type { VerifyOtpInput } from '@paysplit/shared';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Field } from '@/components/ui/field';
 import { api, tokenStorage } from '@/lib/api';
 
 export function VerifyOtpForm() {
@@ -38,31 +39,39 @@ export function VerifyOtpForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <div>
-        <label htmlFor="email" className="mb-1 block text-sm font-medium">
-          Email
-        </label>
-        <Input id="email" type="email" readOnly {...register('email')} />
-        {errors.email ? <p className="mt-1 text-xs text-red-600">{errors.email.message}</p> : null}
-      </div>
-      <div>
-        <label htmlFor="code" className="mb-1 block text-sm font-medium">
-          6-digit code
-        </label>
-        <Input
+    <form onSubmit={onSubmit} className="space-y-5">
+      <div className="space-y-4">
+        <Field
+          id="email"
+          label="Email"
+          type="email"
+          readOnly
+          error={errors.email?.message}
+          {...register('email')}
+        />
+        <Field
           id="code"
+          label="Verification code"
           inputMode="numeric"
           maxLength={6}
           placeholder="123456"
+          error={errors.code?.message}
           {...register('code')}
         />
-        {errors.code ? <p className="mt-1 text-xs text-red-600">{errors.code.message}</p> : null}
       </div>
+
       {errors.root ? <p className="text-sm text-red-600">{errors.root.message}</p> : null}
-      <Button type="submit" disabled={isSubmitting} className="w-full">
+
+      <Button type="submit" variant="brand" disabled={isSubmitting} className="w-full">
         {isSubmitting ? 'Verifying…' : 'Verify code'}
       </Button>
+
+      <p className="text-center text-[16px] text-[#6c6c6c]">
+        Wrong email?{' '}
+        <Link href="/signup" className="font-semibold text-[#33a7f5] underline">
+          Start over
+        </Link>
+      </p>
     </form>
   );
 }

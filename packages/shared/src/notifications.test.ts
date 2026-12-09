@@ -5,6 +5,7 @@ import type { NotificationTemplate } from './index';
 
 const TEMPLATES: NotificationTemplate[] = [
   'otp_signup',
+  'otp_reset',
   'otp_step_up',
   'cycle_upcoming',
   'salary_detected',

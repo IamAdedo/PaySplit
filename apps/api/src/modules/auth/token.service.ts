@@ -9,6 +9,8 @@ import { PrismaService } from '../../prisma.service';
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const STEP_UP_TTL_SECONDS = 5 * 60;
 export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** Session lifetime when the user does not choose "remember for 30 days". */
+export const SESSION_REFRESH_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
 export type AuthTokens = {
   accessToken: string;
@@ -29,8 +31,11 @@ export class TokenService {
     @Inject(JwtService) private readonly jwt: JwtService,
   ) {}
 
-  async issue(user: Pick<User, 'id' | 'email'>): Promise<AuthTokens> {
-    return this.issueInFamily(user, randomUUID());
+  async issue(
+    user: Pick<User, 'id' | 'email'>,
+    refreshTtlMs = REFRESH_TOKEN_TTL_MS,
+  ): Promise<AuthTokens> {
+    return this.issueInFamily(user, randomUUID(), refreshTtlMs);
   }
 
   async rotate(refreshToken: string): Promise<AuthTokens> {
@@ -59,7 +64,8 @@ export class TokenService {
       throw new UnauthorizedException('refresh token reuse detected');
     }
 
-    return this.issueInFamily(record.user, record.familyId);
+    const ttlMs = record.expiresAt.getTime() - record.createdAt.getTime();
+    return this.issueInFamily(record.user, record.familyId, ttlMs);
   }
 
   /** Revokes the token's family; idempotent for unknown tokens. */
@@ -87,6 +93,7 @@ export class TokenService {
   private async issueInFamily(
     user: Pick<User, 'id' | 'email'>,
     familyId: string,
+    refreshTtlMs = REFRESH_TOKEN_TTL_MS,
   ): Promise<AuthTokens> {
     const accessToken = await this.jwt.signAsync(
       { sub: user.id, email: user.email, purpose: 'access' },
@@ -98,7 +105,7 @@ export class TokenService {
         userId: user.id,
         familyId,
         tokenHash: this.hash(refreshToken),
-        expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
+        expiresAt: new Date(Date.now() + refreshTtlMs),
       },
     });
     return {

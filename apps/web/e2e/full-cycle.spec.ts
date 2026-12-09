@@ -44,7 +44,7 @@ test('full cycle: run now, worker execution, history and CSV export', async ({ p
       ...process.env,
       DATABASE_URL,
       FAKE_PROVIDER_URL,
-      FIELD_ENCRYPTION_KEY: 'e2e-field-key',
+      FIELD_ENCRYPTION_KEY: 'e2e-field-encryption-key',
       REDIS_URL: 'redis://localhost:6379',
     },
     stdio: 'inherit',

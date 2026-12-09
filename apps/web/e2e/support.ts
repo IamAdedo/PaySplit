@@ -28,7 +28,7 @@ export async function onboard(page: Page, request: APIRequestContext): Promise<{
   const code = /(\d{6})/.exec(emailMessage!.body)?.[1];
   expect(code).toBeTruthy();
 
-  await page.getByLabel('6-digit code').fill(code!);
+  await page.getByLabel('Verification code').fill(code!);
   await page.getByRole('button', { name: 'Verify code' }).click();
   await expect(page).toHaveURL(/\/onboarding/);
 
@@ -107,7 +107,7 @@ export async function createPlan(page: Page): Promise<void> {
   await expect(page.getByText('Destination confirmed')).toBeVisible();
 
   await page.goto('/plan');
-  await page.getByLabel('Payday (day of month)').fill('1');
+  await page.getByLabel('Payday (day of month)').fill(String(new Date().getDate()));
   await page.getByLabel('Cancel window (minutes)').fill('0');
   await page.getByRole('button', { name: 'Add rule' }).click();
   await page.getByLabel('Destination').selectOption({ label: 'Mother' });

@@ -33,7 +33,7 @@ export default defineConfig({
         APP_ORIGIN: 'http://127.0.0.1:3000',
         DATABASE_URL: 'postgresql://paysplit:paysplit@localhost:5432/paysplit_dev',
         JWT_ACCESS_SECRET: 'e2e-access-secret',
-        FIELD_ENCRYPTION_KEY: 'e2e-field-key',
+        FIELD_ENCRYPTION_KEY: 'e2e-field-encryption-key',
         FAKE_PROVIDER_URL,
         PAYSTACK_WEBHOOK_SIGNING_SECRET: 'e2e-webhook-secret',
         MONO_WEBHOOK_SECRET: 'e2e-mono-secret',
