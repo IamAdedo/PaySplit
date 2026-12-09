@@ -13,5 +13,6 @@ export * from './notifications';
 export * from './period';
 export * from './planning';
 export * from './redaction';
+export * from './split';
 export * from './state-machine';
 export * from './totp';
