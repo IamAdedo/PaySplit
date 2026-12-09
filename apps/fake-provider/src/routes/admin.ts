@@ -83,6 +83,8 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/__admin/messages', async () => ({ status: true, data: state.messages }));
 
+  app.get('/__admin/payins', async () => ({ status: true, data: state.salaryPayins }));
+
   app.post('/__admin/transfer/status', async (request, reply) => {
     const body = request.body as {
       reference?: string;

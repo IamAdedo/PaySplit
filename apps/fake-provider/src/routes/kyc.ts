@@ -12,10 +12,12 @@ function result(
   legal_name: string | null;
   reference: string;
 } {
+  const reference = `kyc_${randomUUID()}`;
+  state.kycResults.set(reference, { verified, legalName });
   return {
     verified,
     legal_name: verified ? legalName : null,
-    reference: `kyc_${randomUUID()}`,
+    reference,
   };
 }
 
@@ -34,6 +36,22 @@ export async function kycRoutes(app: FastifyInstance): Promise<void> {
     const formatValid = /^\d{11}$/.test(nin) && nin !== '00000000000';
     const { ninVerified, ninName } = state.scenario.kyc;
     return result(formatValid && ninVerified, ninName);
+  });
+
+  app.get('/kyc/status/:reference', async (request, reply) => {
+    const { reference } = request.params as { reference: string };
+    const record = state.kycResults.get(reference);
+    if (!record) {
+      return reply.code(404).send({ status: false, message: 'kyc reference not found' });
+    }
+    return {
+      status: true,
+      data: {
+        reference,
+        status: record.verified ? 'approved' : 'rejected',
+        legal_name: record.legalName,
+      },
+    };
   });
 
   app.post('/kyc/match-name', async (request) => {

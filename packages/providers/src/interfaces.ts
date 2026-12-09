@@ -11,6 +11,7 @@ import type {
   NameMatchResult,
   TransferResult,
 } from './types';
+import type { PayInInput, PayInResult, PaymentWebhookEvent, RawProviderEvent } from './ports';
 
 /** Payment, mandate and payout operations (Paystack in `real` mode). */
 export interface PaymentProvider {
@@ -43,6 +44,10 @@ export interface PaymentProvider {
     reason: string;
   }): Promise<TransferResult>;
   verifyTransfer(reference: string): Promise<TransferResult>;
+  /** Credits the user's salary account (salary pay-in through the rail). */
+  payIn(input: PayInInput): Promise<PayInResult>;
+  /** Verifies a provider callback and returns one normalized event. */
+  handleWebhook(event: RawProviderEvent): Promise<PaymentWebhookEvent>;
 }
 
 /** Identity verification (Dojah or Smile ID in `real` mode). */

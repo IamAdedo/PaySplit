@@ -63,6 +63,17 @@ export type DeliveredMessage = {
   sentAt: string;
 };
 
+export type SalaryPayinRecord = {
+  reference: string;
+  userId: string;
+  amountKobo: number;
+  narration: string;
+  status: 'pending' | 'success' | 'failed';
+  createdAt: string;
+};
+
+export type KycResultRecord = { verified: boolean; legalName: string | null };
+
 export type WebhookTarget = {
   url: string;
   paystackSecret: string;
@@ -80,6 +91,8 @@ export type FakeProviderState = {
   bankFeed: BankFeedEntry[];
   bankFeedBalanceKobo: number;
   messages: DeliveredMessage[];
+  salaryPayins: SalaryPayinRecord[];
+  kycResults: Map<string, KycResultRecord>;
 };
 
 function createState(): FakeProviderState {
@@ -107,6 +120,8 @@ function createState(): FakeProviderState {
     bankFeed: [],
     bankFeedBalanceKobo: 0,
     messages: [],
+    salaryPayins: [],
+    kycResults: new Map(),
   };
 }
 
@@ -125,6 +140,8 @@ export function resetState(): void {
   state.bankFeed.length = 0;
   state.bankFeedBalanceKobo = 0;
   state.messages.length = 0;
+  state.salaryPayins.length = 0;
+  state.kycResults.clear();
 }
 
 /** Merge a partial scenario update. */

@@ -206,4 +206,31 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
       },
     };
   });
+
+  app.post('/payin', async (request) => {
+    const body = request.body as {
+      user_id?: string;
+      amount?: number;
+      reference?: string;
+      narration?: string;
+    };
+    const reference = body.reference ?? `pyin_${randomUUID()}`;
+    state.salaryPayins.push({
+      reference,
+      userId: body.user_id ?? '',
+      amountKobo: body.amount ?? 0,
+      narration: body.narration ?? '',
+      status: 'success',
+      createdAt: new Date().toISOString(),
+    });
+    return {
+      status: true,
+      data: {
+        reference,
+        id: `pyin_${randomUUID()}`,
+        amount: body.amount ?? 0,
+        status: 'success',
+      },
+    };
+  });
 }

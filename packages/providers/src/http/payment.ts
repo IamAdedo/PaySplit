@@ -1,4 +1,6 @@
 import type { PaymentProvider } from '../interfaces';
+import { normalizeTransferStatus, ProviderError } from '../ports';
+import type { PayInInput, PayInResult, PaymentWebhookEvent, RawProviderEvent } from '../ports';
 import type {
   Address,
   Bank,
@@ -8,6 +10,7 @@ import type {
   TransferResult,
   TransferStatus,
 } from '../types';
+import { verifyPaystackWebhook } from '../webhooks';
 
 type FetchLike = typeof fetch;
 type JsonRecord = Record<string, unknown>;
@@ -15,6 +18,8 @@ type JsonRecord = Record<string, unknown>;
 export type HttpPaymentProviderOptions = {
   baseUrl: string;
   fetchImpl?: FetchLike;
+  /** Secret used to verify provider webhooks. */
+  webhookSecret?: string;
 };
 
 const MANDATE_STATUS: Record<string, MandateStatus> = {
@@ -50,10 +55,12 @@ function mapTransferStatus(raw: unknown): TransferStatus {
 export class HttpPaymentProvider implements PaymentProvider {
   private readonly baseUrl: string;
   private readonly fetchImpl: FetchLike;
+  private readonly webhookSecret?: string;
 
   constructor(options: HttpPaymentProviderOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, '');
     this.fetchImpl = options.fetchImpl ?? fetch;
+    this.webhookSecret = options.webhookSecret;
   }
 
   async listDirectDebitBanks(): Promise<Bank[]> {
@@ -185,6 +192,57 @@ export class HttpPaymentProvider implements PaymentProvider {
       reference,
       status: mapTransferStatus(data.status),
       providerRef: String(data.transfer_code ?? ''),
+    };
+  }
+
+  async payIn(input: PayInInput): Promise<PayInResult> {
+    const body = await this.post('/payin', {
+      user_id: input.userId,
+      amount: input.amountKobo,
+      reference: input.reference,
+      narration: input.narration,
+    });
+    const data = asRecord(body.data);
+    return {
+      reference: String(data.reference ?? input.reference),
+      status: normalizeTransferStatus(String(data.status ?? 'pending')),
+      providerRef: String(data.id ?? ''),
+      amountKobo: Number(data.amount ?? input.amountKobo),
+    };
+  }
+
+  async handleWebhook(event: RawProviderEvent): Promise<PaymentWebhookEvent> {
+    if (!this.webhookSecret) {
+      throw new ProviderError('webhook secret is not configured');
+    }
+    const valid = verifyPaystackWebhook({
+      rawBody: event.rawBody,
+      secret: this.webhookSecret,
+      signature: event.headers['paystack-signature'],
+      legacySignature: event.headers['x-paystack-signature'],
+    });
+    if (!valid) {
+      throw new ProviderError('invalid webhook signature');
+    }
+
+    let payload: { event?: string; data?: { reference?: string; status?: string } };
+    try {
+      payload = JSON.parse(event.rawBody.toString()) as typeof payload;
+    } catch {
+      throw new ProviderError('invalid webhook payload');
+    }
+    const reference = payload.data?.reference;
+    if (!reference) {
+      throw new ProviderError('webhook has no reference');
+    }
+
+    const eventWord = payload.event?.split('.')[1] ?? payload.data?.status ?? 'pending';
+    const isPayIn =
+      payload.event?.startsWith('charge') ?? payload.event?.startsWith('payin') ?? false;
+    return {
+      reference,
+      status: normalizeTransferStatus(eventWord),
+      kind: isPayIn ? 'payin' : 'transfer',
     };
   }
 

@@ -485,3 +485,37 @@ describe('admin event validation', () => {
     );
   });
 });
+
+describe('v2 provider endpoints', () => {
+  it('records salary pay-ins', async () => {
+    const payin = await call<{ data: { reference: string; status: string } }>('POST', '/payin', {
+      user_id: 'user-1',
+      amount: 60_000_000,
+      reference: 'pyin_1',
+      narration: 'SALARY',
+    });
+    expect(payin.body.data).toMatchObject({ reference: 'pyin_1', status: 'success' });
+
+    const listed = await call<{ data: Array<{ reference: string; amountKobo: number }> }>(
+      'GET',
+      '/__admin/payins',
+    );
+    expect(listed.body.data).toHaveLength(1);
+    expect(listed.body.data[0]).toMatchObject({ reference: 'pyin_1', amountKobo: 60_000_000 });
+  });
+
+  it('serves KYC status by reference', async () => {
+    const bvn = await call<{ reference: string; verified: boolean }>('POST', '/kyc/bvn', {
+      bvn: '12345678901',
+    });
+    expect(bvn.body.verified).toBe(true);
+
+    const status = await call<{ data: { status: string; legal_name: string } }>(
+      'GET',
+      `/kyc/status/${bvn.body.reference}`,
+    );
+    expect(status.body.data).toMatchObject({ status: 'approved', legal_name: 'SALARIED SOLA' });
+
+    expect((await call('GET', '/kyc/status/missing')).status).toBe(404);
+  });
+});
