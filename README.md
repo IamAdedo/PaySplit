@@ -224,7 +224,9 @@ pnpm load:smoke
 
 ## 8. Key Documentation
 
-- **`PaySplit_PRD.md`:** Complete canonical specification, data model, state machines, API contract, security controls, and milestone plan.
+- **`PaySplit-PRD-v2.md`:** Current consolidated PRD (v1.2 product model + delivery/grading requirements).
+- **`docs/prd-v1.2-delta.md`:** What changed from the earlier direct-debit model and the migration plan.
+- **`PaySplit-PRD-v1.md` / `PaySplit-PRD-v0.md`:** Earlier canonical specifications (historical reference).
 - **`AGENTS.md`:** Engineering invariants and step-by-step TDD rules for human developers and AI coding agents.
 - **`docs/demo-script.md`:** Step-by-step demo runbook (services, seeded accounts, cycle, failure recovery, admin).
 - **`docs/runbooks/`:** Deployment, rollback and key-rotation procedures.
