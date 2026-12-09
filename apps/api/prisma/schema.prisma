@@ -357,12 +357,23 @@ model DetectionLog {
 }
 
 model AdminUser {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  email     String   @unique
-  role      String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id           String   @id @default(uuid(7)) @db.Uuid
+  email        String   @unique
+  role         String
+  passwordHash String?  @map("password_hash")
+  mfaSecretEnc String?  @map("mfa_secret_enc")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("admin_users")
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json     @db.JsonB
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_settings")
 }
 
 model OtpCode {

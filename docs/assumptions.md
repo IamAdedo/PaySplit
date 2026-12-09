@@ -99,3 +99,23 @@ name returned for the BVN against the one returned for the NIN using
 token-overlap similarity; below 0.8 the user is set to `kyc_status =
 'name_mismatch'` and the request is rejected. A provider rejection sets
 `kyc_status = 'failed'`. Plan activation (T2.5) must require `verified`.
+
+## A-013 — Prisma client instances are per workspace package
+
+**Area:** tooling / `apps/api` and `apps/worker`
+pnpm creates one `@prisma/client` instance per peer-dependency combination, so
+`apps/api` and `apps/worker` may resolve different physical copies. Running
+`prisma generate` from `apps/api` only updates the API's copy. The worker
+therefore avoids depending on newly generated model types (it reads the kill
+switch with raw SQL) until the clients are unified (for example by a shared
+database package). After schema changes that the worker must use, run
+`prisma generate` from each consuming package.
+
+## A-014 — Admin MFA and kill-switch storage
+
+**Area:** PRD S10, G3 and §8
+`admin_users` gained `password_hash` and `mfa_secret_enc` (TOTP secret,
+encrypted), and a `system_settings` table stores the global kill-switch flag.
+Neither exists in the canonical §8 schema; both are required to implement
+admin MFA and an immediate, durable kill switch. Admin JWTs are signed with a
+separate `ADMIN_JWT_SECRET` and carry `purpose: admin`.

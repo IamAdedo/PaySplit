@@ -60,7 +60,7 @@ export async function resetDatabase(
   fakeProvider: FastifyInstance,
 ): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "users", "provider_events", "idempotency_keys", "admin_users", "audit_log" CASCADE',
+    'TRUNCATE TABLE "users", "provider_events", "idempotency_keys", "admin_users", "audit_log", "system_settings" CASCADE',
   );
   await fakeProvider.inject({ method: 'POST', url: '/__admin/reset' });
 }
@@ -159,6 +159,15 @@ export async function seedPlan(
     },
   });
   return { userId: user.id, planId: plan.id };
+}
+
+/** Seeds the global kill-switch setting without relying on generated model types. */
+export async function setKillSwitch(prisma: PrismaClient, enabled: boolean): Promise<void> {
+  await prisma.$executeRaw`
+    INSERT INTO "system_settings" ("key", "value", "updated_at")
+    VALUES ('kill_switch', ${JSON.stringify(enabled)}::jsonb, now())
+    ON CONFLICT ("key") DO UPDATE SET "value" = ${JSON.stringify(enabled)}::jsonb, "updated_at" = now()
+  `;
 }
 
 /** Net signed ledger balance per account id. */

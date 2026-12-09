@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { CommonModule } from './common/common.module';
 import { HealthController } from './health.controller';
 import { AuthModule } from './modules/auth/auth.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { BankingModule } from './modules/banking/banking.module';
 import { CyclesModule } from './modules/cycles/cycles.module';
 import { DestinationsModule } from './modules/destinations/destinations.module';
@@ -29,6 +30,7 @@ import { PrismaModule } from './prisma.module';
     CyclesModule,
     NotificationsModule,
     LedgerModule,
+    AdminModule,
     WebhooksModule,
   ],
   controllers: [HealthController],

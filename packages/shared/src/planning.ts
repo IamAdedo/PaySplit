@@ -44,3 +44,17 @@ export const runNowSchema = z.object({
 });
 
 export type RunNowInput = z.infer<typeof runNowSchema>;
+
+export const adminLoginSchema = z.object({
+  email: z.email('invalid email'),
+  password: z.string().min(1, 'password is required'),
+  totp: z.string().regex(/^\d{6}$/, 'totp must be 6 digits'),
+});
+
+export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
+
+export const killSwitchSchema = z.object({
+  enabled: z.boolean(),
+});
+
+export type KillSwitchInput = z.infer<typeof killSwitchSchema>;

@@ -11,6 +11,7 @@ import {
   ledgerBalances,
   resetDatabase,
   seedPlan,
+  setKillSwitch,
   setScenario,
   startFakeProvider,
 } from './worker-context';
@@ -268,5 +269,25 @@ describe('money-movement caps (S7)', () => {
     const cycle = await prisma.cycle.findFirstOrThrow();
     expect(cycle.status).toBe('canceled');
     expect(await prisma.debit.count()).toBe(0);
+  });
+});
+
+describe('kill switch (G3)', () => {
+  it('stops scheduling and execution while enabled', async () => {
+    await setKillSwitch(prisma, true);
+    await seedPlan(deps);
+
+    expect(await scheduleDueCycles(deps)).toEqual({ created: 0, planned: 0 });
+    expect(await prisma.cycle.count()).toBe(0);
+
+    await setKillSwitch(prisma, false);
+    await scheduleDueCycles(deps);
+    const cycle = await prisma.cycle.findFirstOrThrow();
+
+    await setKillSwitch(prisma, true);
+    expect(await executeDueCycles(deps)).toEqual({ executed: 0 });
+    expect((await prisma.cycle.findUniqueOrThrow({ where: { id: cycle.id } })).status).toBe(
+      'cancel_window',
+    );
   });
 });

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  adminLoginSchema,
   destinationCreateSchema,
+  killSwitchSchema,
   planPreviewSchema,
   planUpsertSchema,
   runNowSchema,
@@ -101,5 +103,18 @@ describe('planning schemas', () => {
     expect(runNowSchema.safeParse({ incomeKobo: 60_000_000 }).success).toBe(true);
     expect(runNowSchema.safeParse({ incomeKobo: -1 }).success).toBe(false);
     expect(runNowSchema.safeParse({ incomeKobo: 1.5 }).success).toBe(false);
+  });
+
+  it('validates admin login and kill-switch payloads', () => {
+    expect(
+      adminLoginSchema.safeParse({ email: 'admin@example.test', password: 'x', totp: '123456' })
+        .success,
+    ).toBe(true);
+    expect(
+      adminLoginSchema.safeParse({ email: 'admin@example.test', password: 'x', totp: '12345' })
+        .success,
+    ).toBe(false);
+    expect(killSwitchSchema.safeParse({ enabled: true }).success).toBe(true);
+    expect(killSwitchSchema.safeParse({ enabled: 'yes' }).success).toBe(false);
   });
 });
