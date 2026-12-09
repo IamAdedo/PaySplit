@@ -64,6 +64,23 @@ Layer 1.5 adds rule-based scoring, redacted LLM narration scoring, and a
 confirm-first-salary flow. Layer 2 (v2) uses Mono Connect bank feeds. All layers
 sit behind a `SalaryDetector` interface.
 
+### Q1.8 How does the rules detector score a credit?
+
+It normalizes the narration into a payer fingerprint (lowercase words, digits
+and generic words like "transfer"/"salary" removed) and adds weighted signals:
+amount above minimum (0.15), amount within ±15% of expected (0.30), posted
+inside the payday window (0.25), payer already confirmed (0.20), and payer seen
+last month (0.10). A score of 0.5 or more is a salary candidate.
+
+### Q1.9 How does the confirm-first-salary flow work?
+
+A medium-confidence credit is stored as an income event with status
+`pending_confirmation`. The user confirms or rejects it through
+`POST /income-events/:id/confirm|reject`. Confirming stores the payer
+fingerprint in `income_sources`, so the next credit from that payer scores
+higher and can reach the High tier. High tier also requires a high score _and_
+a confirmed payer, because a false positive moves money.
+
 ---
 
 ## 2. Money Correctness

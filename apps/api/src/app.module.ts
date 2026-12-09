@@ -7,6 +7,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { BankingModule } from './modules/banking/banking.module';
 import { CyclesModule } from './modules/cycles/cycles.module';
 import { DestinationsModule } from './modules/destinations/destinations.module';
+import { IncomeModule } from './modules/income/income.module';
 import { KycModule } from './modules/kyc/kyc.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { MandatesModule } from './modules/mandates/mandates.module';
@@ -31,6 +32,7 @@ import { PrismaModule } from './prisma.module';
     NotificationsModule,
     LedgerModule,
     AdminModule,
+    IncomeModule,
     WebhooksModule,
   ],
   controllers: [HealthController],

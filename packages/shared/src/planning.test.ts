@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   adminLoginSchema,
   destinationCreateSchema,
+  incomeEventConfirmSchema,
   killSwitchSchema,
   planPreviewSchema,
   planUpsertSchema,
@@ -116,5 +117,10 @@ describe('planning schemas', () => {
     ).toBe(false);
     expect(killSwitchSchema.safeParse({ enabled: true }).success).toBe(true);
     expect(killSwitchSchema.safeParse({ enabled: 'yes' }).success).toBe(false);
+    expect(incomeEventConfirmSchema.safeParse({}).success).toBe(true);
+    expect(incomeEventConfirmSchema.safeParse({ payerFingerprint: 'acme corp' }).success).toBe(
+      true,
+    );
+    expect(incomeEventConfirmSchema.safeParse({ payerFingerprint: '' }).success).toBe(false);
   });
 });

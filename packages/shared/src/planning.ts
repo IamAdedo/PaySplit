@@ -58,3 +58,9 @@ export const killSwitchSchema = z.object({
 });
 
 export type KillSwitchInput = z.infer<typeof killSwitchSchema>;
+
+export const incomeEventConfirmSchema = z.object({
+  payerFingerprint: z.string().min(1).optional(),
+});
+
+export type IncomeEventConfirmInput = z.infer<typeof incomeEventConfirmSchema>;
