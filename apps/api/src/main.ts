@@ -10,7 +10,7 @@ import { configureRequestIds } from './observability';
 import { configureSecurityHeaders } from './security';
 
 async function bootstrap(): Promise<void> {
-  loadEnv();
+  const env = loadEnv();
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({ logger: true }),
@@ -20,13 +20,13 @@ async function bootstrap(): Promise<void> {
   await configureSecurityHeaders(app.getHttpAdapter().getInstance());
   app.setGlobalPrefix('v1');
   app.enableCors({
-    origin: process.env.APP_ORIGIN ?? 'http://localhost:3000',
+    origin: env.APP_ORIGIN ?? 'http://localhost:3000',
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['content-type', 'authorization', 'x-step-up-token'],
   });
   app.enableShutdownHooks();
-  await app.listen({ port: Number(process.env.PORT ?? 4000), host: '0.0.0.0' });
+  await app.listen({ port: env.PORT, host: '0.0.0.0' });
 }
 
 void bootstrap();
