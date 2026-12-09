@@ -142,7 +142,8 @@ docker compose -f infra/docker-compose.yml up -d postgres redis
 # Applies all Prisma migrations (schema, ledger zero-sum trigger, auth tables) to local Postgres
 pnpm --filter @paysplit/api db:migrate
 
-# Demo seed data is added in T6.2
+# Optional: seed demo data (user, admin, plan, destinations) - see docs/demo-script.md
+pnpm --filter @paysplit/api db:seed
 ```
 
 ---
@@ -220,3 +221,7 @@ pnpm load:smoke
 
 - **`PaySplit_PRD.md`:** Complete canonical specification, data model, state machines, API contract, security controls, and milestone plan.
 - **`AGENTS.md`:** Engineering invariants and step-by-step TDD rules for human developers and AI coding agents.
+- **`docs/demo-script.md`:** Step-by-step demo runbook (services, seeded accounts, cycle, failure recovery, admin).
+- **`docs/runbooks/`:** Deployment, rollback and key-rotation procedures.
+- **`TECHNICAL_QA.md`:** Interview-style Q&A covering the product, architecture and every tool choice.
+- **`TOOL_CHOICES.md`:** Tool-choice rationale and resolved versions.
