@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import { LandingPage } from '@/components/marketing/landing-page';
 
-export default function HomePage(): never {
-  redirect('/login');
+export default function HomePage() {
+  return <LandingPage />;
 }
