@@ -57,5 +57,8 @@ records what changes and how the codebase migrates.
 
 Salary account provider; exact salary-confirmation provider state; salary
 identification among other credits; wallet-to-salary support; equal-priority
-tie-break confirmation; KYC provider/liveness integration; international
-markets; limits/fees; statement formats.
+tie-break confirmation; KYC provider/liveness integration; limits/fees;
+statement formats.
+
+**Decided:** the product is strictly Nigeria-only (no international markets or
+non-Nigeria KYC).

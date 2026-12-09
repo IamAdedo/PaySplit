@@ -3,7 +3,8 @@
 **Version:** 2.0
 **Date:** December 2026
 **Owner:** @Adedo, I. S.
-**Market:** Nigeria (NGN, integer kobo)
+**Market:** Nigeria (NGN, integer kobo) — **strictly Nigeria; no international
+markets in scope**
 **Status:** Draft consolidating PRD v1.2 with the delivery/grading brief.
 
 ---
@@ -89,6 +90,8 @@ insufficient, and whether a transfer is pending, failed or complete.
 - Direct external withdrawals from Wallets unless separately approved.
 - Weekly/fortnightly or arbitrary schedules; sender-specific conditions.
 - Investment, lending, credit, cross-border transfers.
+- **International markets** and non-Nigeria identity verification: the product
+  is strictly Nigeria-only.
 - Live money: sandbox/test mode only until legal and provider sign-off.
 
 ## 6. Functional Requirements
@@ -107,10 +110,11 @@ insufficient, and whether a transfer is pending, failed or complete.
 
 - After email verification the user may enter the dashboard and resume
   onboarding.
-- Profile: country and phone number (validated per country).
+- Profile: country and phone number (validated per country). The product is
+  Nigeria-only: country is fixed to Nigeria and no international KYC
+  jurisdictions are supported.
 - Nigeria: choose **BVN or NIN**, submit one identifier, complete liveness where
   required.
-- International: jurisdiction-specific fields behind the same port.
 - Statuses: not started, in progress, pending review, action required,
   approved, rejected, re-verification required.
 - Financial actions stay blocked until mandatory verification is approved;
@@ -211,7 +215,9 @@ interface PaymentProvider {
 ### 7.3 Region router
 
 Selects the adapter from the user's country or account type
-(`RegionRouter.select({ country, accountType })`).
+(`RegionRouter.select({ country, accountType })`). The product is strictly
+Nigeria-only, so the router currently resolves to the Nigeria adapters; it keeps
+the seam for later expansion without any international flows being built.
 
 ### 7.4 Normalized model
 
