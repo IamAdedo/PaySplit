@@ -31,6 +31,13 @@ model User {
   detectionLogs DetectionLog[]
   otpCodes      OtpCode[]
   refreshTokens RefreshToken[]
+  salaryAccount SalaryAccount?
+  wallets       Wallet[]
+  beneficiaries Beneficiary[]
+  splitRules    SplitRule[]
+  splitExecutions SplitExecution[]
+  walletMovements WalletMovement[]
+  adminSalaryPayins AdminSalaryPayin[]
 
   @@map("users")
 }
@@ -186,6 +193,7 @@ model Cycle {
   debits             Debit[]
   payouts            Payout[]
   ledgerTransactions LedgerTransaction[]
+  splitExecution     SplitExecution?
 
   @@unique([userId, period])
   @@map("cycles")
@@ -365,6 +373,8 @@ model AdminUser {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  salaryPayins AdminSalaryPayin[]
+
   @@map("admin_users")
 }
 
@@ -374,6 +384,172 @@ model SystemSetting {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("system_settings")
+}
+
+// ---------------------------------------------------------------------------
+// PRD v2: virtual salary account, wallets, beneficiaries, split rules
+// ---------------------------------------------------------------------------
+
+model SalaryAccount {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  userId            String   @unique @map("user_id") @db.Uuid
+  provider          String
+  providerAccountId String?  @map("provider_account_id")
+  accountNumberEnc  String?  @map("account_number_enc")
+  accountName       String?  @map("account_name")
+  bankName          String?  @map("bank_name")
+  status            String
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("salary_accounts")
+}
+
+model Wallet {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String
+  category    String
+  targetKobo  BigInt?  @map("target_kobo")
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  rule            SplitRule?
+  movements       WalletMovement[]
+  executionLines  SplitExecutionLine[]
+
+  @@index([userId])
+  @@map("wallets")
+}
+
+model Beneficiary {
+  id                    String   @id @default(uuid(7)) @db.Uuid
+  userId                String   @map("user_id") @db.Uuid
+  name                  String
+  category              String
+  bankCode              String   @map("bank_code")
+  bankName              String?  @map("bank_name")
+  accountNumberEnc      String   @map("account_number_enc")
+  accountNumberHash     String   @map("account_number_hash")
+  accountName           String
+  narration             String?
+  providerRecipientCode String?  @map("provider_recipient_code")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  rule           SplitRule?
+  executionLines SplitExecutionLine[]
+
+  @@unique([userId, bankCode, accountNumberHash])
+  @@index([userId])
+  @@map("beneficiaries")
+}
+
+model SplitRule {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  name            String
+  walletId        String?  @unique @map("wallet_id") @db.Uuid
+  beneficiaryId   String?  @unique @map("beneficiary_id") @db.Uuid
+  kind            String
+  value           BigInt
+  priority        Int
+  status          String
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  wallet          Wallet?              @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  beneficiary     Beneficiary?         @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  executionLines  SplitExecutionLine[]
+
+  @@index([userId, status])
+  @@map("split_rules")
+}
+
+model SplitExecution {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  cycleId            String?  @unique @map("cycle_id") @db.Uuid
+  trigger            String
+  salaryKobo         BigInt   @map("salary_kobo")
+  availableKobo      BigInt   @map("available_kobo")
+  totalAllocatedKobo BigInt   @map("total_allocated_kobo")
+  remainderKobo      BigInt   @map("remainder_kobo")
+  status             String
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user     User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  cycle    Cycle?               @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  lines    SplitExecutionLine[]
+  payin    AdminSalaryPayin?
+
+  @@index([userId, createdAt])
+  @@map("split_executions")
+}
+
+model SplitExecutionLine {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  executionId       String   @map("execution_id") @db.Uuid
+  ruleId            String?  @map("rule_id") @db.Uuid
+  walletId          String?  @map("wallet_id") @db.Uuid
+  beneficiaryId     String?  @map("beneficiary_id") @db.Uuid
+  requestedKobo     BigInt   @map("requested_kobo")
+  allocatedKobo     BigInt   @map("allocated_kobo")
+  availableKobo     BigInt   @map("available_kobo")
+  status            String
+  transferReference String?  @unique @map("transfer_reference")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  execution   SplitExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  rule        SplitRule?     @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  wallet      Wallet?        @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  beneficiary Beneficiary?   @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+
+  @@index([executionId])
+  @@map("split_execution_lines")
+}
+
+model WalletMovement {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  walletId    String   @map("wallet_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  amountKobo  BigInt   @map("amount_kobo")
+  direction   String
+  reference   String   @unique
+  status      String
+  providerRef String?  @map("provider_ref")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("wallet_movements")
+}
+
+model AdminSalaryPayin {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  adminId     String   @map("admin_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  amountKobo  BigInt   @map("amount_kobo")
+  reference   String   @unique
+  providerRef String?  @map("provider_ref")
+  status      String
+  executionId String?  @unique @map("execution_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  admin     AdminUser      @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  execution SplitExecution? @relation(fields: [executionId], references: [id], onDelete: Restrict)
+
+  @@map("admin_salary_payins")
 }
 
 model OtpCode {
