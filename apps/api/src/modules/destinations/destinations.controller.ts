@@ -16,6 +16,7 @@ import type { DestinationCreateInput } from '@paysplit/shared';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { JwtAuthGuard } from '../../common/jwt-auth.guard';
 import type { AccessTokenPayload } from '../../common/jwt-auth.guard';
+import { StepUpGuard } from '../../common/step-up.guard';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { DestinationsService } from './destinations.service';
 
@@ -25,6 +26,7 @@ export class DestinationsController {
   constructor(@Inject(DestinationsService) private readonly destinations: DestinationsService) {}
 
   @Post()
+  @UseGuards(StepUpGuard)
   async create(
     @CurrentUser() user: AccessTokenPayload,
     @Body(new ZodValidationPipe(destinationCreateSchema)) body: DestinationCreateInput,
@@ -45,6 +47,7 @@ export class DestinationsController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(StepUpGuard)
   async remove(@CurrentUser() user: AccessTokenPayload, @Param('id') id: string): Promise<void> {
     await this.destinations.remove(user.sub, id);
   }

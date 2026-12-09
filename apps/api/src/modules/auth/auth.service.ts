@@ -157,6 +157,27 @@ export class AuthService {
     return this.tokens.rotate(refreshToken);
   }
 
+  /** Sends a fresh OTP for a sensitive action (S8). */
+  async requestStepUp(userId: string): Promise<{ expiresAt: Date }> {
+    const { expiresAt, code } = await this.otp.request(userId, 'step_up');
+    await this.notifications.notify({
+      userId,
+      template: 'otp_step_up',
+      channels: ['email', 'sms'],
+      data: { code },
+    });
+    return { expiresAt };
+  }
+
+  /** Exchanges a valid step-up OTP for a short-lived step-up token (S8). */
+  async verifyStepUp(
+    userId: string,
+    code: string,
+  ): Promise<{ stepUpToken: string; expiresInSeconds: number }> {
+    await this.otp.verify(userId, 'step_up', code);
+    return this.tokens.issueStepUpToken({ id: userId });
+  }
+
   async logout(refreshToken: string): Promise<void> {
     await this.tokens.revoke(refreshToken);
   }

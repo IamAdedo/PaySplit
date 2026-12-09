@@ -66,11 +66,14 @@ async function request<T>(
     accessToken?: string;
   } = {},
 ): Promise<T> {
+  const stepUpToken =
+    typeof window === 'undefined' ? null : window.localStorage.getItem('paysplit.stepUp');
   const response = await fetch(`${API_URL}${path}`, {
     method: options.method ?? 'GET',
     headers: {
       ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(options.accessToken ? { authorization: `Bearer ${options.accessToken}` } : {}),
+      ...(stepUpToken ? { 'x-step-up-token': stepUpToken } : {}),
     },
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
@@ -115,6 +118,10 @@ export const tokenStorage = {
   },
   clear(): void {
     window.localStorage.removeItem('paysplit.tokens');
+    window.localStorage.removeItem('paysplit.stepUp');
+  },
+  setStepUp(token: string): void {
+    window.localStorage.setItem('paysplit.stepUp', token);
   },
 };
 
@@ -220,6 +227,17 @@ export const api = {
     const suffix = query.toString() ? `?${query.toString()}` : '';
     return requestText(`/ledger/export.csv${suffix}`, { accessToken });
   },
+  requestStepUp: (accessToken: string) =>
+    request<{ data: { expiresAt: string } }>('/auth/step-up/request', {
+      method: 'POST',
+      accessToken,
+    }),
+  verifyStepUp: (accessToken: string, body: { code: string }) =>
+    request<{ data: { stepUpToken: string; expiresInSeconds: number } }>('/auth/step-up/verify', {
+      method: 'POST',
+      body,
+      accessToken,
+    }),
 };
 
 export type Destination = {

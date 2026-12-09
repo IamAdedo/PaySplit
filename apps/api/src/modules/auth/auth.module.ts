@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthRateLimitGuard } from '../../common/rate-limit.guard';
 import { RateLimiter } from '../../common/rate-limiter';
 import { JwtAuthGuard } from '../../common/jwt-auth.guard';
+import { StepUpGuard } from '../../common/step-up.guard';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -34,9 +35,10 @@ import { MeController } from './me.controller';
     RateLimiter,
     AuthRateLimitGuard,
     JwtAuthGuard,
+    StepUpGuard,
     { provide: OTP_CODE_GENERATOR, useValue: defaultOtpCodeGenerator },
     { provide: BREACHED_PASSWORD_CHECKER, useClass: StaticBreachedPasswordChecker },
   ],
-  exports: [AuthService, JwtAuthGuard, JwtModule],
+  exports: [AuthService, JwtAuthGuard, StepUpGuard, JwtModule],
 })
 export class AuthModule {}

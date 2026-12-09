@@ -7,7 +7,8 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { api, tokenStorage } from '@/lib/api';
+import { StepUpPrompt } from '@/components/step-up-prompt';
+import { api, ApiError, tokenStorage } from '@/lib/api';
 import type { AuthTokens } from '@/lib/api';
 
 export function DestinationsManager() {
@@ -42,6 +43,16 @@ export function DestinationsManager() {
   const [accountNumber, setAccountNumber] = useState('');
   const [resolved, setResolved] = useState<{ id: string; accountName: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
+
+  const handleError = (error: Error, retry: () => void): void => {
+    if (error instanceof ApiError && error.status === 403) {
+      setMessage(null);
+      setPendingAction(() => retry);
+      return;
+    }
+    setMessage(error.message);
+  };
 
   const resolveAccount = useMutation({
     mutationFn: () => api.createDestination(accessToken, { kind, label, bankCode, accountNumber }),
@@ -49,8 +60,7 @@ export function DestinationsManager() {
       setResolved(response.data);
       setMessage(null);
     },
-    onError: (error) =>
-      setMessage(error instanceof Error ? error.message : 'Could not resolve account'),
+    onError: (error) => handleError(error, () => resolveAccount.mutate()),
   });
 
   const confirmAccount = useMutation({
@@ -62,8 +72,7 @@ export function DestinationsManager() {
       setMessage('Destination confirmed');
       await queryClient.invalidateQueries({ queryKey: ['destinations'] });
     },
-    onError: (error) =>
-      setMessage(error instanceof Error ? error.message : 'Could not confirm destination'),
+    onError: (error) => handleError(error, () => confirmAccount.mutate()),
   });
 
   const removeDestination = useMutation({
@@ -72,8 +81,7 @@ export function DestinationsManager() {
       setMessage('Destination deleted');
       await queryClient.invalidateQueries({ queryKey: ['destinations'] });
     },
-    onError: (error) =>
-      setMessage(error instanceof Error ? error.message : 'Could not delete destination'),
+    onError: (error, id) => handleError(error, () => removeDestination.mutate(id)),
   });
 
   return (
@@ -119,6 +127,17 @@ export function DestinationsManager() {
           </div>
         ) : null}
         {message ? <p className="text-sm text-slate-600">{message}</p> : null}
+        {pendingAction ? (
+          <StepUpPrompt
+            accessToken={accessToken}
+            onVerified={() => {
+              const action = pendingAction;
+              setPendingAction(null);
+              action();
+            }}
+            onCancel={() => setPendingAction(null)}
+          />
+        ) : null}
         {resolved ? (
           <Button onClick={() => confirmAccount.mutate()} disabled={confirmAccount.isPending}>
             Confirm destination

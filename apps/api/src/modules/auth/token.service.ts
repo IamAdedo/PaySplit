@@ -7,6 +7,7 @@ import type { User } from '@prisma/client';
 import { PrismaService } from '../../prisma.service';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
+export const STEP_UP_TTL_SECONDS = 5 * 60;
 export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type AuthTokens = {
@@ -71,12 +72,24 @@ export class TokenService {
     }
   }
 
+  /** Short-lived token proving a fresh OTP for a sensitive action (S8). */
+  async issueStepUpToken(user: Pick<User, 'id'>): Promise<{
+    stepUpToken: string;
+    expiresInSeconds: number;
+  }> {
+    const stepUpToken = await this.jwt.signAsync(
+      { sub: user.id, purpose: 'step_up' },
+      { expiresIn: STEP_UP_TTL_SECONDS },
+    );
+    return { stepUpToken, expiresInSeconds: STEP_UP_TTL_SECONDS };
+  }
+
   private async issueInFamily(
     user: Pick<User, 'id' | 'email'>,
     familyId: string,
   ): Promise<AuthTokens> {
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, email: user.email },
+      { sub: user.id, email: user.email, purpose: 'access' },
       { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
     );
     const refreshToken = randomBytes(32).toString('base64url');

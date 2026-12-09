@@ -21,9 +21,12 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('missing bearer token');
     }
     try {
-      const payload = await this.jwt.verifyAsync<AccessTokenPayload>(
+      const payload = await this.jwt.verifyAsync<AccessTokenPayload & { purpose?: string }>(
         header.slice('Bearer '.length),
       );
+      if (payload.purpose !== 'access') {
+        throw new Error('not an access token');
+      }
       request.user = { sub: payload.sub, email: payload.email };
       return true;
     } catch {

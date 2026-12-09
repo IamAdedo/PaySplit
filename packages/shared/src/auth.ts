@@ -30,6 +30,12 @@ export const resendOtpSchema = z.object({
   email: emailSchema,
 });
 
+export const stepUpVerifySchema = z.object({
+  code: z.string().regex(/^\d{6}$/, 'code must be 6 digits'),
+});
+
+export type StepUpVerifyInput = z.infer<typeof stepUpVerifySchema>;
+
 export const refreshTokenSchema = z.object({
   refreshToken: z.string().min(1, 'refreshToken is required'),
 });

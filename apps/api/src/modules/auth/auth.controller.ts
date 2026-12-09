@@ -4,6 +4,7 @@ import {
   refreshTokenSchema,
   resendOtpSchema,
   signupSchema,
+  stepUpVerifySchema,
   verifyOtpSchema,
 } from '@paysplit/shared';
 import type {
@@ -11,9 +12,13 @@ import type {
   RefreshTokenInput,
   ResendOtpInput,
   SignupInput,
+  StepUpVerifyInput,
   VerifyOtpInput,
 } from '@paysplit/shared';
 
+import { CurrentUser } from '../../common/current-user.decorator';
+import { JwtAuthGuard } from '../../common/jwt-auth.guard';
+import type { AccessTokenPayload } from '../../common/jwt-auth.guard';
 import { AuthRateLimitGuard } from '../../common/rate-limit.guard';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { AuthService } from './auth.service';
@@ -59,5 +64,22 @@ export class AuthController {
     @Body(new ZodValidationPipe(refreshTokenSchema)) body: RefreshTokenInput,
   ): Promise<void> {
     await this.auth.logout(body.refreshToken);
+  }
+
+  @Post('step-up/request')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  async requestStepUp(@CurrentUser() user: AccessTokenPayload) {
+    return { data: await this.auth.requestStepUp(user.sub) };
+  }
+
+  @Post('step-up/verify')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  async verifyStepUp(
+    @CurrentUser() user: AccessTokenPayload,
+    @Body(new ZodValidationPipe(stepUpVerifySchema)) body: StepUpVerifyInput,
+  ) {
+    return { data: await this.auth.verifyStepUp(user.sub, body.code) };
   }
 }

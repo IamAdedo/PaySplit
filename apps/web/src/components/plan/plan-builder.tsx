@@ -17,7 +17,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { api, tokenStorage } from '@/lib/api';
+import { StepUpPrompt } from '@/components/step-up-prompt';
+import { api, ApiError, tokenStorage } from '@/lib/api';
 import type { AuthTokens, Destination, PlanRulePayload } from '@/lib/api';
 
 type RuleDraft = {
@@ -61,6 +62,7 @@ export function PlanBuilder() {
   const [cancelWindowMinutes, setCancelWindowMinutes] = useState('30');
   const [sampleNaira, setSampleNaira] = useState('600000');
   const [message, setMessage] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     const stored = tokenStorage.get();
@@ -108,7 +110,14 @@ export function PlanBuilder() {
         rules: toRulePayloads(rules),
       }),
     onSuccess: (response) => setMessage(`Saved plan version ${response.data.version}`),
-    onError: (error) => setMessage(error instanceof Error ? error.message : 'Could not save plan'),
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 403) {
+        setMessage(null);
+        setPendingAction(() => () => savePlan.mutate());
+        return;
+      }
+      setMessage(error instanceof Error ? error.message : 'Could not save plan');
+    },
   });
 
   const activatePlan = useMutation({
@@ -243,6 +252,17 @@ export function PlanBuilder() {
           </Button>
         </div>
         {message ? <p className="text-sm text-slate-700">{message}</p> : null}
+        {pendingAction ? (
+          <StepUpPrompt
+            accessToken={accessToken}
+            onVerified={() => {
+              const action = pendingAction;
+              setPendingAction(null);
+              action();
+            }}
+            onCancel={() => setPendingAction(null)}
+          />
+        ) : null}
       </div>
 
       <Card className="space-y-3 self-start">

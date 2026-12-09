@@ -15,6 +15,7 @@ import type { PlanPreviewInput, PlanUpsertInput } from '@paysplit/shared';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { JwtAuthGuard } from '../../common/jwt-auth.guard';
 import type { AccessTokenPayload } from '../../common/jwt-auth.guard';
+import { StepUpGuard } from '../../common/step-up.guard';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { PlansService } from './plans.service';
 
@@ -29,6 +30,7 @@ export class PlansController {
   }
 
   @Put()
+  @UseGuards(StepUpGuard)
   async upsert(
     @CurrentUser() user: AccessTokenPayload,
     @Body(new ZodValidationPipe(planUpsertSchema)) body: PlanUpsertInput,

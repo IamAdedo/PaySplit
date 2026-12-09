@@ -78,6 +78,7 @@ export async function destroyTestContext(context: TestContext): Promise<void> {
 /** Truncates user data and provider events, and resets the fake provider and rate limiter. */
 export async function resetTestState(context: TestContext): Promise<void> {
   context.limiter.reset();
+  stepUpCache.clear();
   await context.prisma.$executeRawUnsafe(
     'TRUNCATE TABLE "users", "provider_events", "idempotency_keys", "admin_users", "audit_log" CASCADE',
   );
@@ -86,22 +87,58 @@ export async function resetTestState(context: TestContext): Promise<void> {
 
 export const api = async <T = Record<string, unknown>>(
   fastify: FastifyInstance,
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   url: string,
   payload?: unknown,
   accessToken?: string,
 ): Promise<{ status: number; body: T }> => {
+  const headers: Record<string, string> = {};
+  if (accessToken !== undefined) {
+    headers.authorization = `Bearer ${accessToken}`;
+    if (requiresStepUp(method, url)) {
+      headers['x-step-up-token'] = await stepUpTokenFor(fastify, accessToken);
+    }
+  }
   const response = await fastify.inject({
     method,
     url: `/v1${url}`,
     ...(payload === undefined ? {} : { payload: payload as object }),
-    ...(accessToken === undefined ? {} : { headers: { authorization: `Bearer ${accessToken}` } }),
+    ...(Object.keys(headers).length === 0 ? {} : { headers }),
   });
   return {
     status: response.statusCode,
     body: (response.body ? JSON.parse(response.body) : undefined) as T,
   };
 };
+
+const stepUpCache = new Map<string, string>();
+
+function requiresStepUp(method: string, url: string): boolean {
+  return (
+    (method === 'POST' && url === '/destinations') ||
+    (method === 'DELETE' && url.startsWith('/destinations/')) ||
+    (method === 'PUT' && url === '/plan')
+  );
+}
+
+/** Obtains (and caches) a step-up token using the deterministic test OTP. */
+async function stepUpTokenFor(fastify: FastifyInstance, accessToken: string): Promise<string> {
+  const cached = stepUpCache.get(accessToken);
+  if (cached) {
+    return cached;
+  }
+  const headers = { authorization: `Bearer ${accessToken}` };
+  await fastify.inject({ method: 'POST', url: '/v1/auth/step-up/request', headers });
+  const verified = await fastify.inject({
+    method: 'POST',
+    url: '/v1/auth/step-up/verify',
+    headers,
+    payload: { code: OTP },
+  });
+  const token = (JSON.parse(verified.body) as { data: { stepUpToken: string } }).data.stepUpToken;
+  stepUpCache.set(accessToken, token);
+  return token;
+}
 
 export async function signup(
   fastify: FastifyInstance,

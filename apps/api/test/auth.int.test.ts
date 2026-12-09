@@ -242,6 +242,75 @@ describe('login (A2, S3)', () => {
   });
 });
 
+describe('step-up verification (S8)', () => {
+  it('exchanges an OTP for a short-lived step-up token', async () => {
+    const tokens = await onboard();
+    const requested = await api('POST', '/auth/step-up/request', undefined, tokens.accessToken);
+    expect(requested.status).toBe(200);
+
+    const invalid = await api(
+      'POST',
+      '/auth/step-up/verify',
+      { code: '000000' },
+      tokens.accessToken,
+    );
+    expect(invalid.status).toBe(400);
+
+    const verified = await api<{ data: { stepUpToken: string; expiresInSeconds: number } }>(
+      'POST',
+      '/auth/step-up/verify',
+      { code: OTP },
+      tokens.accessToken,
+    );
+    expect(verified.status).toBe(200);
+    expect(verified.body.data.stepUpToken).toBeTruthy();
+    expect(verified.body.data.expiresInSeconds).toBe(300);
+  });
+
+  it('cannot be used as an access token', async () => {
+    const tokens = await onboard();
+    await api('POST', '/auth/step-up/request', undefined, tokens.accessToken);
+    const verified = await api<{ data: { stepUpToken: string } }>(
+      'POST',
+      '/auth/step-up/verify',
+      { code: OTP },
+      tokens.accessToken,
+    );
+    expect((await api('GET', '/me', undefined, verified.body.data.stepUpToken)).status).toBe(401);
+  });
+
+  it('guards sensitive endpoints', async () => {
+    const tokens = await onboard();
+    const payload = {
+      kind: 'person',
+      label: 'Mother',
+      bankCode: '058',
+      accountNumber: '0123456789',
+    };
+
+    const missing = await context.fastify.inject({
+      method: 'POST',
+      url: '/v1/destinations',
+      headers: { authorization: `Bearer ${tokens.accessToken}` },
+      payload,
+    });
+    expect(missing.statusCode).toBe(403);
+
+    const bogus = await context.fastify.inject({
+      method: 'POST',
+      url: '/v1/destinations',
+      headers: {
+        authorization: `Bearer ${tokens.accessToken}`,
+        'x-step-up-token': 'bogus',
+      },
+      payload,
+    });
+    expect(bogus.statusCode).toBe(403);
+
+    expect((await api('POST', '/destinations', payload, tokens.accessToken)).status).toBe(201);
+  });
+});
+
 describe('tokens (A2, S2)', () => {
   it('protects /me with a bearer token', async () => {
     expect((await api('GET', '/me')).status).toBe(401);

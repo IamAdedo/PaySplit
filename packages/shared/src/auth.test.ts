@@ -6,6 +6,7 @@ import {
   refreshTokenSchema,
   resendOtpSchema,
   signupSchema,
+  stepUpVerifySchema,
   verifyOtpSchema,
 } from './index';
 
@@ -49,5 +50,7 @@ describe('auth schemas', () => {
     expect(resendOtpSchema.safeParse({ email: 'user@example.test' }).success).toBe(true);
     expect(refreshTokenSchema.safeParse({ refreshToken: 'token' }).success).toBe(true);
     expect(refreshTokenSchema.safeParse({ refreshToken: '' }).success).toBe(false);
+    expect(stepUpVerifySchema.safeParse({ code: '123456' }).success).toBe(true);
+    expect(stepUpVerifySchema.safeParse({ code: '12345' }).success).toBe(false);
   });
 });

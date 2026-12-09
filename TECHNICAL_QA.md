@@ -419,6 +419,15 @@ Per-IP sliding-window rate limits on auth routes, per-account lockout after 5
 failed logins (15 minutes), OTP attempt limits, and Argon2id's cost. The IP
 limiter is in-memory in v1; a Redis-backed limiter is planned.
 
+### Q8.5b How do you protect sensitive actions?
+
+Step-up verification (S8): adding or deleting a destination, or changing the
+plan, requires a fresh OTP. `POST /auth/step-up/request` sends a code and
+`POST /auth/step-up/verify` exchanges it for a 5-minute step-up token sent as
+`x-step-up-token`. The token carries a `purpose: step_up` claim bound to the
+user id, so it cannot be used as an access token. The web app prompts for the
+code and retries the action after verification.
+
 ### Q8.6 How is sensitive data stored?
 
 Bank account numbers and mandate authorization codes are encrypted at rest with
@@ -447,6 +456,8 @@ notification runbook. Registration/DPO are launch-gate items.
 
 The ledger revoke is only effective for a non-owner app role, the rate limiter is
 in-memory, encryption key management is basic, and admin MFA/RBAC land in M4.
+First-payout confirmation for new destinations (S9) and formal log redaction
+(S11) are also still pending.
 
 ---
 
