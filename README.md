@@ -10,7 +10,7 @@ PaySplit is a Nigerian fintech web application that automatically splits a user'
 
 > **Implementation status (Dec 2026):** backend milestones M0–M2 are implemented and tested (domain packages, ledger, provider adapters, fake provider, auth, KYC, banking/mandates, destinations/plans, cycles, worker engine and reconciliation). Milestone M3 is complete too: the Next.js web app covers auth, onboarding, destinations, the drag-and-drop rules builder with live preview, cycle history with receipt detail, CSV export and run-now/skip/cancel, with Playwright E2E for onboarding, the rules builder and a full simulated cycle. M5 detection is implemented as layered scorers: payday-window (Layer 1), rules scoring with confirm-first-salary, and an LLM scorer with PII redaction, schema validation, 3-second fallback and a 300-item evaluation gate (the LLM tier gate runs when a live provider key is configured). Next up: M4/M6 wrap-up (admin web console, deployment and demo). The commands below reflect what exists today.
 >
-> **Design reference for the web experience:** [PaySplit on Figma](https://www.figma.com/design/lvhOGOmnrBQYJDRNdbIP9D/PaySplit?node-id=1-8) — the web app should match the intended product experience; mobile designs are for reference and parity.
+> **Design reference for the web experience:** [PaySplit on Figma](https://www.figma.com/design/W1YsCEjymERKmMH3hb5rHA/PaySplit--Copy-?node-id=1-8) — the web app should match the intended product experience exactly; the [mobile frames](https://www.figma.com/design/W1YsCEjymERKmMH3hb5rHA/PaySplit--Copy-?node-id=1-9) guide responsive layouts for smaller screens.
 
 ---
 
