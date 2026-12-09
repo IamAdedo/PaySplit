@@ -79,6 +79,34 @@ export function PlanBuilder() {
     queryFn: () => api.destinations(accessToken),
     enabled: accessToken !== '',
   });
+  const existingPlan = useQuery({
+    queryKey: ['plan'],
+    queryFn: () => api.plan(accessToken),
+    enabled: accessToken !== '',
+    retry: false,
+  });
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    const plan = existingPlan.data?.data;
+    if (hydrated || !plan) {
+      return;
+    }
+    setPaydayDay(String(plan.paydayDay));
+    setWindowDays(String(plan.windowDays));
+    setExpectedNaira(String(plan.expectedKobo / 100));
+    setKeepMinimumNaira(String(plan.keepMinimumKobo / 100));
+    setCancelWindowMinutes(String(plan.cancelWindowMinutes));
+    setRules(
+      plan.rules.map((rule) => ({
+        key: rule.id,
+        destinationId: rule.destinationId,
+        kind: rule.kind as 'percent' | 'fixed',
+        value: String(rule.value / 100),
+        onShortfall: rule.onShortfall as 'reduce' | 'skip',
+      })),
+    );
+    setHydrated(true);
+  }, [existingPlan.data, hydrated]);
 
   const previewInput = useMemo(() => {
     try {

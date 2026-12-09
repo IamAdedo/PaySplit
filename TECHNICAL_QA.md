@@ -751,11 +751,11 @@ p95 123 ms, p99 190 ms.
 ### Q13.7 How is the app deployed?
 
 One Vercel project using services and shared routing: the Next.js web app is
-public at `/`, the NestJS API is public under `/api`, and the fake provider
-stays internal, reached through a service binding (`FAKE_PROVIDER_URL`). Vercel
-injects the internal URL at runtime, so no hostname is hardcoded, and
-`API_PREFIX=api/v1` plus `NEXT_PUBLIC_API_URL=/api/v1` keep the code and the
-public paths in agreement. The BullMQ worker cannot run on Vercel (it is a
+public at `/` and the NestJS API is public under `/api` (`API_PREFIX=api/v1`
+plus `NEXT_PUBLIC_API_URL=/api/v1` keep code and public paths in agreement).
+There are no service bindings in production: the fake provider is a test double
+used only locally and in CI, while real providers are external APIs configured
+through environment variables. The BullMQ worker cannot run on Vercel (it is a
 long-lived consumer), so it runs on a container host with managed Postgres and
 Redis; migrations run before deploy.
 

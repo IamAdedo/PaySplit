@@ -53,20 +53,20 @@ The web app deploys to Vercel from source (`apps/web`), with
 
 ## Vercel services project
 
-The repo root contains `vercel.json` declaring one Vercel project with three
+The repo root contains `vercel.json` declaring one Vercel project with two
 services and shared routing:
 
-| Service         | Root                 | Public path     | Notes                                                                  |
-| :-------------- | :------------------- | :-------------- | :--------------------------------------------------------------------- |
-| `web`           | `apps/web`           | `/` (catch-all) | Next.js frontend                                                       |
-| `api`           | `apps/api`           | `/api/*`        | NestJS API; `API_PREFIX=api/v1` makes its routes match the public path |
-| `fake-provider` | `apps/fake-provider` | none (internal) | reached by the API through the `FAKE_PROVIDER_URL` service binding     |
+| Service | Root       | Public path     | Notes                                                                  |
+| :------ | :--------- | :-------------- | :--------------------------------------------------------------------- |
+| `web`   | `apps/web` | `/` (catch-all) | Next.js frontend                                                       |
+| `api`   | `apps/api` | `/api/*`        | NestJS API; `API_PREFIX=api/v1` makes its routes match the public path |
 
 Configuration notes:
 
-- The `api` service binds `fake-provider`:
-  `{ "type": "service", "service": "fake-provider", "format": "url", "env": "FAKE_PROVIDER_URL" }`.
-  All API adapters already read `FAKE_PROVIDER_URL`.
+- There are **no service bindings** in production. The fake provider is a test
+  double used locally and in CI only; it is never deployed to Vercel. Real
+  providers (Paystack, KYC, Mono, Gmail SMTP) are external APIs configured
+  through environment variables (`PROVIDER_MODE=real`).
 - Set `NEXT_PUBLIC_API_URL=/api/v1` for the web service so the browser calls the
   same origin and Vercel routes it to the API.
 - Set `API_PREFIX=api/v1` for the API service so its global prefix matches the
@@ -77,8 +77,8 @@ Configuration notes:
   (`pnpm --filter @paysplit/api db:deploy`) against the managed database.
 - `DATABASE_URL` and `REDIS_URL` point at managed instances (e.g. Neon/Supabase
   Postgres and Upstash Redis) configured in the Vercel project environment.
-- `vercel dev` runs all three services locally with bindings injected; use it to
-  validate routing before deploying.
+- `vercel dev` runs the services locally with routing applied; use it to
+  validate before deploying.
 
 ## Release order
 

@@ -165,8 +165,7 @@ export const api = {
     request<{ data: { id: string; status: string; canDebit: boolean } }>('/mandates/current', {
       accessToken,
     }),
-  plan: (accessToken: string) =>
-    request<{ data: { id: string; version: number; status: string } }>('/plan', { accessToken }),
+  plan: (accessToken: string) => request<{ data: PlanDetail }>('/plan', { accessToken }),
   destinations: (accessToken: string) =>
     request<{ data: Destination[] }>('/destinations', { accessToken }),
   createDestination: (
@@ -255,6 +254,25 @@ export type PlanRulePayload = {
   value: number;
   priority: number;
   onShortfall: 'reduce' | 'skip';
+};
+
+export type PlanDetail = {
+  id: string;
+  version: number;
+  status: string;
+  paydayDay: number;
+  windowDays: number;
+  expectedKobo: number;
+  keepMinimumKobo: number;
+  cancelWindowMinutes: number;
+  rules: Array<{
+    id: string;
+    destinationId: string;
+    kind: string;
+    value: number;
+    priority: number;
+    onShortfall: string;
+  }>;
 };
 
 export type PlanPayload = {

@@ -3,19 +3,7 @@
   "services": {
     "api": {
       "root": "apps/api",
-      "framework": "nestjs",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "fake-provider",
-          "format": "url",
-          "env": "FAKE_PROVIDER_URL"
-        }
-      ]
-    },
-    "fake-provider": {
-      "root": "apps/fake-provider",
-      "framework": "fastify"
+      "framework": "nestjs"
     },
     "web": {
       "root": "apps/web",
