@@ -81,6 +81,16 @@ fingerprint in `income_sources`, so the next credit from that payer scores
 higher and can reach the High tier. High tier also requires a high score _and_
 a confirmed payer, because a false positive moves money.
 
+### Q1.10 How does the LLM scorer work, and why can't it move money alone?
+
+It sends only redacted data to the model (the narration with emails, phone
+numbers, identity and account numbers masked, plus amount, date and expected
+salary), asks for strict JSON, and validates the reply with Zod. A timeout over
+3 seconds, a provider error or invalid JSON falls back to the rules result. The
+composite detector blends rules and LLM scores with the rules score as a floor,
+and the High tier still requires a confirmed payer fingerprint, so an LLM
+hallucination alone can never auto-start a cycle.
+
 ---
 
 ## 2. Money Correctness
