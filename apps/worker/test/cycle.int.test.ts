@@ -77,6 +77,29 @@ describe('payday scheduler (D1)', () => {
     });
     expect(await scheduleDueCycles(deps)).toEqual({ created: 0, planned: 0 });
   });
+
+  it('only runs inside the payday window', async () => {
+    await seedPlan(deps);
+    now = new Date('2026-12-30T09:00:00Z'); // payday 25 + window 3
+    expect(await scheduleDueCycles(deps)).toEqual({ created: 0, planned: 0 });
+
+    now = new Date('2026-12-27T09:00:00Z');
+    expect(await scheduleDueCycles(deps)).toEqual({ created: 1, planned: 1 });
+  });
+
+  it('records a Layer-1 income event when planning', async () => {
+    await seedPlan(deps);
+    await scheduleDueCycles(deps);
+
+    const cycle = await prisma.cycle.findFirstOrThrow();
+    expect(cycle.incomeEventId).not.toBeNull();
+    const incomeEvent = await prisma.incomeEvent.findUniqueOrThrow({
+      where: { id: cycle.incomeEventId! },
+    });
+    expect(incomeEvent.tier).toBe('payday');
+    expect(incomeEvent.status).toBe('confirmed');
+    expect(incomeEvent.amountKobo).toBe(60_000_000n);
+  });
 });
 
 describe('cycle executor (D3, D4)', () => {

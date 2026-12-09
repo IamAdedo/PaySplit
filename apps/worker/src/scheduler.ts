@@ -32,9 +32,11 @@ export async function scheduleDueCycles(
   const period = cyclePeriod(now);
   const payday = now.getUTCDate();
 
-  const plans = await deps.prisma.plan.findMany({
-    where: { status: 'active', paydayDay: { lte: payday } },
-  });
+  const plans = await deps.prisma.plan
+    .findMany({
+      where: { status: 'active', paydayDay: { lte: payday } },
+    })
+    .then((rows) => rows.filter((plan) => payday <= plan.paydayDay + plan.windowDays));
 
   let created = 0;
   let planned = 0;

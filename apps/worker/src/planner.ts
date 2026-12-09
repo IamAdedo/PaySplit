@@ -49,6 +49,26 @@ export async function planCycle(deps: WorkerDeps, cycleId: string): Promise<void
         totalDebitKobo: BigInt(allocation.totalDebitKobo),
       },
     });
+
+    if (!cycle.incomeEventId) {
+      const periodKey = cycle.period.toISOString().slice(0, 10);
+      const incomeEvent = await tx.incomeEvent.upsert({
+        where: { userId_sourceTxId: { userId: cycle.userId, sourceTxId: `payday:${periodKey}` } },
+        update: { amountKobo: BigInt(incomeKobo) },
+        create: {
+          userId: cycle.userId,
+          sourceTxId: `payday:${periodKey}`,
+          amountKobo: BigInt(incomeKobo),
+          narration: 'Payday window (Layer 1)',
+          postedAt: deps.now(),
+          score: 1,
+          tier: 'payday',
+          status: 'confirmed',
+        },
+      });
+      await tx.cycle.update({ where: { id: cycleId }, data: { incomeEventId: incomeEvent.id } });
+    }
+
     await tx.cycleLine.deleteMany({ where: { cycleId } });
     await tx.cycleLine.createMany({
       data: allocation.lines.map((line) => ({

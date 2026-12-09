@@ -2,6 +2,7 @@ export * from './allocate';
 export * from './auth';
 export * from './banking';
 export * from './bps';
+export * from './detection';
 export * from './errors';
 export * from './encryption';
 export * from './kyc';
