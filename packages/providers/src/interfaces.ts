@@ -65,7 +65,7 @@ export interface SmsProvider {
   send(input: { to: string; message: string }): Promise<DeliveryResult>;
 }
 
-/** Transactional email (Resend or Postmark in `real` mode). */
+/** Transactional email (Gmail SMTP via nodemailer in `real` mode). */
 export interface EmailProvider {
   send(input: {
     to: string;

@@ -37,7 +37,7 @@ On payday, PaySplit:
 - **Integer Kobo & Basis Points Only:** All money values are stored and calculated as integer kobo (`1 NGN = 100 kobo`, PostgreSQL `bigint`) and percentages as integer basis points (`10.00% = 1000` bps). Floating-point arithmetic is prohibited.
 - **Double-Entry Ledger with Database Invariants:** Every financial movement posts balanced debit and credit entries (`SUM(amount_kobo) = 0`) enforced by a PostgreSQL deferred constraint trigger.
 - **Idempotency & Crash Safety:** Cycles are unique per `(user_id, period)`. Provider references are persisted before external API calls and reused across retries—never regenerated.
-- **Adapter-First Integrations & Fake Provider:** Paystack, KYC (Dojah/Smile ID), SMS (Termii), Email (Resend/Postmark), and Mono sit behind TypeScript interfaces (`packages/providers`). Because Paystack's test mode always returns success for transfers, `apps/fake-provider` simulates failed debits, pending/reversed transfers, and duplicate webhooks.
+- **Adapter-First Integrations & Fake Provider:** Paystack, KYC (Dojah/Smile ID), SMS (Termii), Email (Gmail SMTP in production, fake provider in tests), and Mono sit behind TypeScript interfaces (`packages/providers`). Because Paystack's test mode always returns success for transfers, `apps/fake-provider` simulates failed debits, pending/reversed transfers, and duplicate webhooks.
 - **Layered Salary Detection:**
   - **Layer 1 (v1):** User-declared payday window + real-time balance check.
   - **Layer 1.5 (v1.5):** Pure rule-based scoring + redacted LLM narration scoring + confirm-first-salary UX.
@@ -118,7 +118,12 @@ PAYSTACK_WEBHOOK_SIGNING_SECRET=""
 KYC_PROVIDER="dojah"
 KYC_API_KEY=""
 TERMII_API_KEY=""
-EMAIL_API_KEY=""
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT="465"
+SMTP_SECURE="true"
+SMTP_USER=""
+SMTP_PASS=""
+EMAIL_FROM=""
 MONO_SECRET_KEY=""
 MONO_WEBHOOK_SECRET=""
 ANTHROPIC_API_KEY=""

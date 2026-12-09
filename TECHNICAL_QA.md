@@ -748,6 +748,24 @@ and failing if p95 exceeds the 400 ms budget (N1). A recorded run on the
 development machine: 15,574 requests, 0 errors, ~1,557 req/s, p50 53 ms,
 p95 123 ms, p99 190 ms.
 
+### Q13.7 How is the app deployed?
+
+One Vercel project using services and shared routing: the Next.js web app is
+public at `/`, the NestJS API is public under `/api`, and the fake provider
+stays internal, reached through a service binding (`FAKE_PROVIDER_URL`). Vercel
+injects the internal URL at runtime, so no hostname is hardcoded, and
+`API_PREFIX=api/v1` plus `NEXT_PUBLIC_API_URL=/api/v1` keep the code and the
+public paths in agreement. The BullMQ worker cannot run on Vercel (it is a
+long-lived consumer), so it runs on a container host with managed Postgres and
+Redis; migrations run before deploy.
+
+### Q13.8 How are emails sent?
+
+Gmail SMTP through nodemailer in real mode (`smtp.gmail.com`, app password from
+the environment) and the fake provider's HTTP inbox in fake mode. The adapter
+sits behind `EmailProvider`, so delivery failures are recorded and never block
+money movement.
+
 ---
 
 ## 14. Compliance & Risk

@@ -18,7 +18,7 @@ async function bootstrap(): Promise<void> {
   );
   configureRequestIds(app.getHttpAdapter().getInstance());
   await configureSecurityHeaders(app.getHttpAdapter().getInstance());
-  app.setGlobalPrefix('v1');
+  app.setGlobalPrefix(env.API_PREFIX ?? 'v1');
   app.enableCors({
     origin: env.APP_ORIGIN ?? 'http://localhost:3000',
     credentials: true,

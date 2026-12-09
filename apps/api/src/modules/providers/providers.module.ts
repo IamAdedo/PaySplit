@@ -5,6 +5,7 @@ import {
   HttpKycProvider,
   HttpPaymentProvider,
   HttpSmsProvider,
+  SmtpEmailProvider,
 } from '@paysplit/providers';
 import type {
   BankDataProvider,
@@ -49,7 +50,19 @@ function fakeProviderUrl(): string {
     },
     {
       provide: EMAIL_PROVIDER,
-      useFactory: (): EmailProvider => new HttpEmailProvider({ baseUrl: fakeProviderUrl() }),
+      useFactory: (): EmailProvider => {
+        if ((process.env.PROVIDER_MODE ?? 'fake') === 'fake') {
+          return new HttpEmailProvider({ baseUrl: fakeProviderUrl() });
+        }
+        return new SmtpEmailProvider({
+          from: process.env.EMAIL_FROM ?? 'no-reply@paysplit.test',
+          host: process.env.SMTP_HOST ?? 'smtp.gmail.com',
+          port: Number(process.env.SMTP_PORT ?? 465),
+          secure: (process.env.SMTP_SECURE ?? 'true') === 'true',
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASS,
+        });
+      },
     },
   ],
   exports: [KYC_PROVIDER, PAYMENT_PROVIDER, BANK_DATA_PROVIDER, SMS_PROVIDER, EMAIL_PROVIDER],

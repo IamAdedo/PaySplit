@@ -48,7 +48,7 @@ export class HttpSmsProvider implements SmsProvider {
   }
 }
 
-/** `EmailProvider` over HTTP (Resend/Postmark-shaped; fake provider in fake mode). */
+/** `EmailProvider` over HTTP (fake-provider-shaped; Gmail SMTP is used in real mode). */
 export class HttpEmailProvider implements EmailProvider {
   private readonly baseUrl: string;
   private readonly fetchImpl: FetchLike;

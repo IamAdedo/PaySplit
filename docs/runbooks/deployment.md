@@ -51,6 +51,35 @@ docker push registry.example/paysplit-fake-provider:$GIT_SHA
 The web app deploys to Vercel from source (`apps/web`), with
 `NEXT_PUBLIC_API_URL` pointing at the deployed API.
 
+## Vercel services project
+
+The repo root contains `vercel.json` declaring one Vercel project with three
+services and shared routing:
+
+| Service         | Root                 | Public path     | Notes                                                                  |
+| :-------------- | :------------------- | :-------------- | :--------------------------------------------------------------------- |
+| `web`           | `apps/web`           | `/` (catch-all) | Next.js frontend                                                       |
+| `api`           | `apps/api`           | `/api/*`        | NestJS API; `API_PREFIX=api/v1` makes its routes match the public path |
+| `fake-provider` | `apps/fake-provider` | none (internal) | reached by the API through the `FAKE_PROVIDER_URL` service binding     |
+
+Configuration notes:
+
+- The `api` service binds `fake-provider`:
+  `{ "type": "service", "service": "fake-provider", "format": "url", "env": "FAKE_PROVIDER_URL" }`.
+  All API adapters already read `FAKE_PROVIDER_URL`.
+- Set `NEXT_PUBLIC_API_URL=/api/v1` for the web service so the browser calls the
+  same origin and Vercel routes it to the API.
+- Set `API_PREFIX=api/v1` for the API service so its global prefix matches the
+  `/api/*` rewrite.
+- The **worker cannot run on Vercel**: it is a long-lived BullMQ consumer.
+  Run it on Railway/Render (or a scheduled function calling
+  `node dist/main.js --once`). Prisma migrations also run outside Vercel
+  (`pnpm --filter @paysplit/api db:deploy`) against the managed database.
+- `DATABASE_URL` and `REDIS_URL` point at managed instances (e.g. Neon/Supabase
+  Postgres and Upstash Redis) configured in the Vercel project environment.
+- `vercel dev` runs all three services locally with bindings injected; use it to
+  validate routing before deploying.
+
 ## Release order
 
 1. **Pre-deploy:** run `pnpm --filter @paysplit/api db:deploy`

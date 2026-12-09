@@ -11,6 +11,7 @@ const envSchema = z.object({
   FIELD_ENCRYPTION_PREVIOUS_KEYS: z.string().optional(),
   APP_ORIGIN: z.string().url().optional(),
   FAKE_PROVIDER_URL: z.string().url().optional(),
+  API_PREFIX: z.string().min(1).optional(),
   PROVIDER_MODE: z.enum(['fake', 'real']).default('fake'),
   PAYSTACK_WEBHOOK_SIGNING_SECRET: z.string().optional(),
   MONO_WEBHOOK_SECRET: z.string().optional(),

@@ -4,6 +4,7 @@ import {
   HttpEmailProvider,
   HttpPaymentProvider,
   HttpSmsProvider,
+  SmtpEmailProvider,
 } from '@paysplit/providers';
 import type {
   BankDataProvider,
@@ -48,7 +49,17 @@ export function createWorkerDeps(env: NodeJS.ProcessEnv = process.env): WorkerDe
     payment: new HttpPaymentProvider({ baseUrl }),
     bankData,
     sms: new HttpSmsProvider({ baseUrl }),
-    email: new HttpEmailProvider({ baseUrl }),
+    email:
+      (env.PROVIDER_MODE ?? 'fake') === 'fake'
+        ? new HttpEmailProvider({ baseUrl })
+        : new SmtpEmailProvider({
+            from: env.EMAIL_FROM ?? 'no-reply@paysplit.test',
+            host: env.SMTP_HOST ?? 'smtp.gmail.com',
+            port: Number(env.SMTP_PORT ?? 465),
+            secure: (env.SMTP_SECURE ?? 'true') === 'true',
+            user: env.SMTP_USER,
+            pass: env.SMTP_PASS,
+          }),
     encryption: new FieldEncryption(
       env.FIELD_ENCRYPTION_KEY ?? '',
       (env.FIELD_ENCRYPTION_PREVIOUS_KEYS ?? '')
