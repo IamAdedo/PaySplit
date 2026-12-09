@@ -91,6 +91,20 @@ describe('signup (A1)', () => {
     expect(response.headers['content-security-policy']).toContain("default-src 'none'");
   });
 
+  it('propagates correlation ids and reports readiness (N7, N4)', async () => {
+    const generated = await context.fastify.inject({ method: 'GET', url: '/v1/health' });
+    expect(generated.headers['x-request-id']).toBeTruthy();
+
+    const echoed = await context.fastify.inject({
+      method: 'GET',
+      url: '/v1/health/ready',
+      headers: { 'x-request-id': 'corr-123' },
+    });
+    expect(echoed.statusCode).toBe(200);
+    expect(echoed.headers['x-request-id']).toBe('corr-123');
+    expect(echoed.json()).toEqual({ status: 'ready' });
+  });
+
   it('delivers the signup OTP to email and SMS through the notification adapters', async () => {
     await signup();
 

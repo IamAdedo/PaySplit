@@ -9,6 +9,7 @@ import { buildApp as buildFakeProvider } from '../../fake-provider/src/app';
 import { AppModule } from '../src/app.module';
 import { RateLimiter } from '../src/common/rate-limiter';
 import { OTP_CODE_GENERATOR } from '../src/modules/auth/auth.constants';
+import { configureRequestIds } from '../src/observability';
 import { PrismaService } from '../src/prisma.service';
 import { configureSecurityHeaders } from '../src/security';
 
@@ -56,6 +57,7 @@ export async function createTestContext(): Promise<TestContext> {
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
     rawBody: true,
   });
+  configureRequestIds(app.getHttpAdapter().getInstance());
   await configureSecurityHeaders(app.getHttpAdapter().getInstance());
   app.setGlobalPrefix('v1');
   await app.init();

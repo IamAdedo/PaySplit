@@ -713,6 +713,14 @@ admin console, and Sentry/Better Stack planned for M4–M6.
 Daily Postgres backups with 14-day retention and a tested restore before launch
 (production-demo). Local data is disposable.
 
+### Q13.6 What load testing exists?
+
+`pnpm load:smoke` starts the API and fake provider and hammers a read endpoint
+with 100 concurrent virtual users for 10 seconds, reporting p50/p95/p99 and RPS
+and failing if p95 exceeds the 400 ms budget (N1). A recorded run on the
+development machine: 15,574 requests, 0 errors, ~1,557 req/s, p50 53 ms,
+p95 123 ms, p99 190 ms.
+
 ---
 
 ## 14. Compliance & Risk

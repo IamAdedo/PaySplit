@@ -200,6 +200,9 @@ pnpm --filter @paysplit/web test:e2e
 
 # Run static checks (lint + typecheck)
 pnpm lint && pnpm typecheck
+
+# Load smoke test for read endpoints (starts API + fake provider; p95 budget 400 ms)
+pnpm load:smoke
 ```
 
 ---

@@ -18,6 +18,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "scan:secrets": "node scripts/scan-secrets.mjs",
+    "load:smoke": "node scripts/run-load-smoke.mjs",
     "prepare": "husky"
   },
   "devDependencies": {
