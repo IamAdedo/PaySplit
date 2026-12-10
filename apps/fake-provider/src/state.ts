@@ -17,6 +17,7 @@ export type Scenario = {
     ninVerified: boolean;
     bvnName: string | null;
     ninName: string | null;
+    livenessVerified: boolean;
   };
 };
 
@@ -109,6 +110,7 @@ function createState(): FakeProviderState {
         ninVerified: true,
         bvnName: 'SALARIED SOLA',
         ninName: 'SALARIED SOLA',
+        livenessVerified: true,
       },
     },
     webhookTarget: null,

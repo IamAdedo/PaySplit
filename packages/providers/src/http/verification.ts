@@ -1,5 +1,11 @@
-import type { VerificationProvider } from '../ports';
-import type { KycStartInput, KycStartResult, KycStatusResult, RawProviderEvent } from '../ports';
+import type { LivenessCapableVerificationProvider } from '../ports';
+import type {
+  KycStartInput,
+  KycStartResult,
+  KycStatusResult,
+  RawProviderEvent,
+  VerificationStatus,
+} from '../ports';
 import { normalizeVerificationStatus, ProviderError } from '../ports';
 
 type FetchLike = typeof fetch;
@@ -19,7 +25,7 @@ function asRecord(value: unknown): JsonRecord {
  * a Dojah/Smile ID sandbox in real mode). Maps provider responses into the one
  * normalized verification status set.
  */
-export class HttpVerificationProvider implements VerificationProvider {
+export class HttpVerificationProvider implements LivenessCapableVerificationProvider {
   private readonly baseUrl: string;
   private readonly fetchImpl: FetchLike;
 
@@ -36,7 +42,14 @@ export class HttpVerificationProvider implements VerificationProvider {
     return {
       reference: String(body.reference ?? ''),
       status: body.verified === true ? 'approved' : 'rejected',
+      ...(typeof body.legal_name === 'string' ? { legalName: body.legal_name } : {}),
     };
+  }
+
+  async startLiveness(input: { reference: string }): Promise<{ status: VerificationStatus }> {
+    const body = await this.post('/kyc/liveness', { reference: input.reference });
+    const data = asRecord(body.data ?? body);
+    return { status: normalizeVerificationStatus(String(data.status ?? 'pending')) };
   }
 
   async getStatus(reference: string): Promise<KycStatusResult> {

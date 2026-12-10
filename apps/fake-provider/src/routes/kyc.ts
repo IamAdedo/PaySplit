@@ -54,6 +54,21 @@ export async function kycRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
+  app.post('/kyc/liveness', async (request, reply) => {
+    const body = request.body as { reference?: string };
+    const record = body.reference ? state.kycResults.get(body.reference) : undefined;
+    if (!record) {
+      return reply.code(404).send({ status: false, message: 'kyc reference not found' });
+    }
+    return {
+      status: true,
+      data: {
+        reference: body.reference,
+        status: state.scenario.kyc.livenessVerified ? 'approved' : 'rejected',
+      },
+    };
+  });
+
   app.post('/kyc/match-name', async (request) => {
     const body = request.body as { first_name?: string; last_name?: string; bvn?: string };
     const fullName = `${body.first_name ?? ''} ${body.last_name ?? ''}`.trim().toUpperCase();

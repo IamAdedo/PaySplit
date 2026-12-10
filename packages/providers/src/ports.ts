@@ -47,7 +47,11 @@ export type KycStartInput = {
   lastName?: string;
 };
 
-export type KycStartResult = { reference: string; status: VerificationStatus };
+export type KycStartResult = {
+  reference: string;
+  status: VerificationStatus;
+  legalName?: string;
+};
 
 export type KycStatusResult = {
   reference: string;
@@ -61,6 +65,11 @@ export interface VerificationProvider {
   startKyc(input: KycStartInput): Promise<KycStartResult>;
   getStatus(reference: string): Promise<KycStatusResult>;
   handleWebhook(event: RawProviderEvent): Promise<KycStatusResult>;
+}
+
+/** Optional provider capability: a separate liveness stage. */
+export interface LivenessCapableVerificationProvider extends VerificationProvider {
+  startLiveness(input: { reference: string }): Promise<{ status: VerificationStatus }>;
 }
 
 // ---------------------------------------------------------------------------

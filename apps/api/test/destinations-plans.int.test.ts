@@ -7,7 +7,6 @@ import { api, createTestContext, destroyTestContext, onboard, resetTestState } f
 import type { TestContext, Tokens } from './test-app';
 
 const BVN = '12345678901';
-const NIN = '10987654321';
 
 let context: TestContext;
 
@@ -54,14 +53,22 @@ function planPayload(
 }
 
 async function verifyKyc(tokens: Tokens): Promise<void> {
-  const response = await api(
+  const started = await api<{ data: { reference: string } }>(
     context.fastify,
     'POST',
     '/kyc/verify',
-    { bvn: BVN, nin: NIN },
+    { identifierType: 'bvn', identifier: BVN },
     tokens.accessToken,
   );
-  expect(response.status).toBe(200);
+  expect(started.status).toBe(200);
+  const liveness = await api(
+    context.fastify,
+    'POST',
+    '/kyc/liveness',
+    { reference: started.body.data.reference },
+    tokens.accessToken,
+  );
+  expect(liveness.status).toBe(200);
 }
 
 beforeAll(async () => {

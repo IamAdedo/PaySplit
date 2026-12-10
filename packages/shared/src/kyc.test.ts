@@ -1,20 +1,30 @@
 import { describe, expect, it } from 'vitest';
 
-import { kycVerifySchema, nameSimilarity } from './index';
+import { kycLivenessSchema, kycVerifySchema, nameSimilarity } from './index';
 
 describe('kycVerifySchema', () => {
-  it('accepts two 11-digit identifiers', () => {
-    expect(kycVerifySchema.safeParse({ bvn: '12345678901', nin: '10987654321' }).success).toBe(
-      true,
-    );
+  it('accepts one 11-digit identifier of either type', () => {
+    expect(
+      kycVerifySchema.safeParse({ identifierType: 'bvn', identifier: '12345678901' }).success,
+    ).toBe(true);
+    expect(
+      kycVerifySchema.safeParse({ identifierType: 'nin', identifier: '10987654321' }).success,
+    ).toBe(true);
   });
 
-  it('rejects missing, short or non-numeric identifiers', () => {
-    expect(kycVerifySchema.safeParse({ bvn: '123', nin: '10987654321' }).success).toBe(false);
-    expect(kycVerifySchema.safeParse({ bvn: '12345678901', nin: 'abcdefghijk' }).success).toBe(
+  it('rejects unknown types, short or non-numeric identifiers', () => {
+    expect(
+      kycVerifySchema.safeParse({ identifierType: 'passport', identifier: '12345678901' }).success,
+    ).toBe(false);
+    expect(kycVerifySchema.safeParse({ identifierType: 'bvn', identifier: '123' }).success).toBe(
       false,
     );
-    expect(kycVerifySchema.safeParse({ bvn: '12345678901' }).success).toBe(false);
+    expect(
+      kycVerifySchema.safeParse({ identifierType: 'bvn', identifier: 'abcdefghijk' }).success,
+    ).toBe(false);
+    expect(kycVerifySchema.safeParse({ identifierType: 'bvn' }).success).toBe(false);
+    expect(kycLivenessSchema.safeParse({ reference: 'kyc_1' }).success).toBe(true);
+    expect(kycLivenessSchema.safeParse({ reference: '' }).success).toBe(false);
   });
 });
 

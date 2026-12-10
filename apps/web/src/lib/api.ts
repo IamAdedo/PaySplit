@@ -154,8 +154,14 @@ export const api = {
       `/bank-links/${id}/confirm`,
       { method: 'POST', accessToken },
     ),
-  verifyKyc: (accessToken: string, body: { bvn: string; nin: string }) =>
-    request<{ data: { kycStatus: string; legalName: string | null } }>('/kyc/verify', {
+  verifyKyc: (accessToken: string, body: { identifierType: 'bvn' | 'nin'; identifier: string }) =>
+    request<{ data: { reference: string; status: string; nextStep?: string } }>('/kyc/verify', {
+      method: 'POST',
+      body,
+      accessToken,
+    }),
+  completeLiveness: (accessToken: string, body: { reference: string }) =>
+    request<{ data: { kycStatus: string; status: string } }>('/kyc/liveness', {
       method: 'POST',
       body,
       accessToken,

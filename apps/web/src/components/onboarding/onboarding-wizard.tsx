@@ -33,17 +33,33 @@ export function OnboardingWizard() {
 
   const accessToken = tokens?.accessToken ?? '';
 
-  const [bvn, setBvn] = useState('');
-  const [nin, setNin] = useState('');
+  const [identifierType, setIdentifierType] = useState<'bvn' | 'nin'>('bvn');
+  const [identifier, setIdentifier] = useState('');
+  const [livenessReference, setLivenessReference] = useState<string | null>(null);
   const [identityMessage, setIdentityMessage] = useState<string | null>(null);
   const verifyIdentity = useMutation({
-    mutationFn: () => api.verifyKyc(accessToken, { bvn, nin }),
+    mutationFn: () => api.verifyKyc(accessToken, { identifierType, identifier }),
     onSuccess: (response) => {
-      setIdentityMessage(`Identity verified for ${response.data.legalName ?? 'you'}`);
-      setStep('bank');
+      if (response.data.nextStep === 'liveness') {
+        setLivenessReference(response.data.reference);
+        setIdentityMessage('Identity verified. Complete the liveness check to continue.');
+        return;
+      }
+      setIdentityMessage(
+        `Identity verification: ${response.data.status}. Please check your details and try again.`,
+      );
     },
     onError: (error) =>
       setIdentityMessage(error instanceof Error ? error.message : 'Verification failed'),
+  });
+  const completeLiveness = useMutation({
+    mutationFn: () => api.completeLiveness(accessToken, { reference: livenessReference ?? '' }),
+    onSuccess: () => {
+      setIdentityMessage('Liveness approved');
+      setStep('bank');
+    },
+    onError: (error) =>
+      setIdentityMessage(error instanceof Error ? error.message : 'Liveness check failed'),
   });
 
   const [bankCode, setBankCode] = useState('');
@@ -114,20 +130,33 @@ export function OnboardingWizard() {
       {step === 'identity' ? (
         <section className="space-y-3">
           <h2 className="text-lg font-medium">Verify your identity</h2>
+          <select
+            aria-label="Identifier type"
+            className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
+            value={identifierType}
+            onChange={(event) => setIdentifierType(event.target.value as 'bvn' | 'nin')}
+          >
+            <option value="bvn">BVN</option>
+            <option value="nin">NIN</option>
+          </select>
           <Input
-            placeholder="BVN (11 digits)"
-            value={bvn}
-            onChange={(event) => setBvn(event.target.value)}
-          />
-          <Input
-            placeholder="NIN (11 digits)"
-            value={nin}
-            onChange={(event) => setNin(event.target.value)}
+            placeholder={identifierType === 'bvn' ? 'BVN (11 digits)' : 'NIN (11 digits)'}
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
           />
           {identityMessage ? <p className="text-sm text-slate-600">{identityMessage}</p> : null}
-          <Button onClick={() => verifyIdentity.mutate()} disabled={verifyIdentity.isPending}>
-            Verify identity
-          </Button>
+          {livenessReference ? (
+            <Button onClick={() => completeLiveness.mutate()} disabled={completeLiveness.isPending}>
+              Complete liveness
+            </Button>
+          ) : (
+            <Button
+              onClick={() => verifyIdentity.mutate()}
+              disabled={verifyIdentity.isPending || identifier.length !== 11}
+            >
+              Verify identity
+            </Button>
+          )}
         </section>
       ) : null}
 

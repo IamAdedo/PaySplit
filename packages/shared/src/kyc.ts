@@ -1,12 +1,18 @@
 import { z } from 'zod';
 
-/** BVN/NIN submission: both identifiers are exactly 11 digits. */
+/** BVN or NIN submission (PRD v2 FR-04): one identifier, user-chosen. */
 export const kycVerifySchema = z.object({
-  bvn: z.string().regex(/^\d{11}$/, 'bvn must be 11 digits'),
-  nin: z.string().regex(/^\d{11}$/, 'nin must be 11 digits'),
+  identifierType: z.enum(['bvn', 'nin']),
+  identifier: z.string().regex(/^\d{11}$/, 'identifier must be 11 digits'),
 });
 
 export type KycVerifyInput = z.infer<typeof kycVerifySchema>;
+
+export const kycLivenessSchema = z.object({
+  reference: z.string().min(1, 'reference is required'),
+});
+
+export type KycLivenessInput = z.infer<typeof kycLivenessSchema>;
 
 function nameTokens(value: string): Set<string> {
   return new Set(

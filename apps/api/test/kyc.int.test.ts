@@ -23,6 +23,17 @@ async function setKycScenario(kyc: Record<string, unknown>): Promise<void> {
   });
 }
 
+async function startVerification(
+  accessToken: string,
+  identifierType: 'bvn' | 'nin' = 'bvn',
+  identifier = BVN,
+): Promise<{ reference: string; status: string; nextStep?: string }> {
+  const response = await api<{
+    data: { reference: string; status: string; nextStep?: string };
+  }>(context.fastify, 'POST', '/kyc/verify', { identifierType, identifier }, accessToken);
+  return response.body.data;
+}
+
 beforeAll(async () => {
   context = await createTestContext();
 }, 60_000);
@@ -37,84 +48,137 @@ beforeEach(async () => {
   await resetTestState(context);
 });
 
-describe('KYC verification (A3)', () => {
-  it('verifies identity, stores the legal name and only hashes identifiers', async () => {
+describe('KYC verification (FR-04)', () => {
+  it('starts with one identifier and stores only a hash', async () => {
     const tokens = await onboard(context.fastify);
-    const response = await api<{ data: { kycStatus: string; legalName: string } }>(
-      context.fastify,
-      'POST',
-      '/kyc/verify',
-      { bvn: BVN, nin: NIN },
-      tokens.accessToken,
-    );
-    expect(response.status).toBe(200);
-    expect(response.body.data).toEqual({ kycStatus: 'verified', legalName: 'SALARIED SOLA' });
+    const started = await startVerification(tokens.accessToken);
+
+    expect(started.status).toBe('in_review');
+    expect(started.nextStep).toBe('liveness');
 
     const user = await context.prisma.user.findUniqueOrThrow({
       where: { email: CREDENTIALS.email },
     });
-    expect(user.kycStatus).toBe('verified');
-    expect(user.legalName).toBe('SALARIED SOLA');
+    expect(user.kycStatus).toBe('in_review');
     expect(user.bvnHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(user.ninHash).toMatch(/^[0-9a-f]{64}$/);
     expect(user.bvnHash).not.toContain(BVN);
-    expect(JSON.stringify(response.body)).not.toContain(BVN);
-    expect(JSON.stringify(response.body)).not.toContain(NIN);
+    expect(user.ninHash).toBeNull();
   });
 
-  it('blocks when the BVN and NIN names mismatch', async () => {
+  it('supports the NIN path', async () => {
     const tokens = await onboard(context.fastify);
-    await setKycScenario({ ninName: 'JOHN DOE' });
-
-    const response = await api(
-      context.fastify,
-      'POST',
-      '/kyc/verify',
-      { bvn: BVN, nin: NIN },
-      tokens.accessToken,
-    );
-    expect(response.status).toBe(403);
+    await startVerification(tokens.accessToken, 'nin', NIN);
 
     const user = await context.prisma.user.findUniqueOrThrow({
       where: { email: CREDENTIALS.email },
     });
-    expect(user.kycStatus).toBe('name_mismatch');
-    expect(user.legalName).toBeNull();
+    expect(user.ninHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(user.bvnHash).toBeNull();
   });
 
-  it('fails when the provider cannot verify an identifier', async () => {
+  it('completes liveness and approves the user', async () => {
     const tokens = await onboard(context.fastify);
-    await setKycScenario({ bvnVerified: false });
+    const started = await startVerification(tokens.accessToken);
 
-    const response = await api(
+    const done = await api<{ data: { kycStatus: string; status: string } }>(
       context.fastify,
       'POST',
-      '/kyc/verify',
-      { bvn: BVN, nin: NIN },
+      '/kyc/liveness',
+      { reference: started.reference },
       tokens.accessToken,
     );
-    expect(response.status).toBe(422);
+    expect(done.body.data).toEqual({ kycStatus: 'verified', status: 'approved' });
 
+    const status = await api<{
+      data: { kycStatus: string; verification: { livenessStatus: string } | null };
+    }>(context.fastify, 'GET', '/kyc/status', undefined, tokens.accessToken);
+    expect(status.body.data.kycStatus).toBe('verified');
+    expect(status.body.data.verification?.livenessStatus).toBe('approved');
+  });
+
+  it('marks the user failed when liveness is rejected', async () => {
+    const tokens = await onboard(context.fastify);
+    const started = await startVerification(tokens.accessToken);
+    await setKycScenario({ livenessVerified: false });
+
+    const done = await api<{ data: { kycStatus: string; status: string } }>(
+      context.fastify,
+      'POST',
+      '/kyc/liveness',
+      { reference: started.reference },
+      tokens.accessToken,
+    );
+    expect(done.body.data).toEqual({ kycStatus: 'failed', status: 'rejected' });
+  });
+
+  it('marks the user failed when the identity is rejected', async () => {
+    await setKycScenario({ bvnVerified: false });
+    const tokens = await onboard(context.fastify);
+    const started = await startVerification(tokens.accessToken);
+
+    expect(started.status).toBe('rejected');
     const user = await context.prisma.user.findUniqueOrThrow({
       where: { email: CREDENTIALS.email },
     });
     expect(user.kycStatus).toBe('failed');
   });
 
-  it('requires authentication', async () => {
-    const response = await api(context.fastify, 'POST', '/kyc/verify', { bvn: BVN, nin: NIN });
-    expect(response.status).toBe(401);
-  });
-
-  it('validates the identifiers', async () => {
+  it('requires a pending verification for liveness', async () => {
     const tokens = await onboard(context.fastify);
-    const response = await api(
+    expect(
+      (
+        await api(
+          context.fastify,
+          'POST',
+          '/kyc/liveness',
+          { reference: 'missing' },
+          tokens.accessToken,
+        )
+      ).status,
+    ).toBe(404);
+
+    const started = await startVerification(tokens.accessToken);
+    await api(
       context.fastify,
       'POST',
-      '/kyc/verify',
-      { bvn: '123', nin: NIN },
+      '/kyc/liveness',
+      { reference: started.reference },
       tokens.accessToken,
     );
-    expect(response.status).toBe(400);
+    expect(
+      (
+        await api(
+          context.fastify,
+          'POST',
+          '/kyc/liveness',
+          { reference: started.reference },
+          tokens.accessToken,
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  it('requires authentication and validates identifiers', async () => {
+    expect(
+      (
+        await api(context.fastify, 'POST', '/kyc/verify', {
+          identifierType: 'bvn',
+          identifier: BVN,
+        })
+      ).status,
+    ).toBe(401);
+
+    const tokens = await onboard(context.fastify);
+    expect(
+      (
+        await api(
+          context.fastify,
+          'POST',
+          '/kyc/verify',
+          { identifierType: 'bvn', identifier: '123' },
+          tokens.accessToken,
+        )
+      ).status,
+    ).toBe(400);
   });
 });

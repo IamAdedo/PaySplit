@@ -33,8 +33,9 @@ export async function onboard(page: Page, request: APIRequestContext): Promise<{
   await expect(page).toHaveURL(/\/onboarding/);
 
   await page.getByPlaceholder('BVN (11 digits)').fill('12345678901');
-  await page.getByPlaceholder('NIN (11 digits)').fill('10987654321');
+  await expect(page.getByPlaceholder('BVN (11 digits)')).toHaveValue('12345678901');
   await page.getByRole('button', { name: 'Verify identity' }).click();
+  await page.getByRole('button', { name: 'Complete liveness' }).click();
 
   await expect(page.getByRole('heading', { name: 'Link your salary account' })).toBeVisible();
   await page.getByRole('combobox').selectOption('058');

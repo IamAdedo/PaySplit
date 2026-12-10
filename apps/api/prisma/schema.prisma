@@ -31,6 +31,7 @@ model User {
   detectionLogs DetectionLog[]
   otpCodes      OtpCode[]
   refreshTokens RefreshToken[]
+  verifications Verification[]
   salaryAccount SalaryAccount?
   wallets       Wallet[]
   beneficiaries Beneficiary[]
@@ -585,4 +586,23 @@ model RefreshToken {
   @@index([familyId])
   @@index([userId])
   @@map("refresh_tokens")
+}
+
+model Verification {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  provider       String
+  reference      String   @unique
+  identifierType String   @map("identifier_type")
+  identifierHash String   @map("identifier_hash")
+  status         String
+  legalName      String?  @map("legal_name")
+  livenessStatus String?  @map("liveness_status")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("verifications")
 }

@@ -5,17 +5,20 @@ import {
   HttpKycProvider,
   HttpPaymentProvider,
   HttpSmsProvider,
+  HttpVerificationProvider,
   SmtpEmailProvider,
 } from '@paysplit/providers';
 import type {
   BankDataProvider,
   EmailProvider,
   KycProvider,
+  LivenessCapableVerificationProvider,
   PaymentProvider,
   SmsProvider,
 } from '@paysplit/providers';
 
 export const KYC_PROVIDER = Symbol('KYC_PROVIDER');
+export const VERIFICATION_PROVIDER = Symbol('VERIFICATION_PROVIDER');
 export const PAYMENT_PROVIDER = Symbol('PAYMENT_PROVIDER');
 export const BANK_DATA_PROVIDER = Symbol('BANK_DATA_PROVIDER');
 export const SMS_PROVIDER = Symbol('SMS_PROVIDER');
@@ -35,6 +38,11 @@ function fakeProviderUrl(): string {
     {
       provide: KYC_PROVIDER,
       useFactory: (): KycProvider => new HttpKycProvider({ baseUrl: fakeProviderUrl() }),
+    },
+    {
+      provide: VERIFICATION_PROVIDER,
+      useFactory: (): LivenessCapableVerificationProvider =>
+        new HttpVerificationProvider({ baseUrl: fakeProviderUrl() }),
     },
     {
       provide: PAYMENT_PROVIDER,
@@ -65,6 +73,13 @@ function fakeProviderUrl(): string {
       },
     },
   ],
-  exports: [KYC_PROVIDER, PAYMENT_PROVIDER, BANK_DATA_PROVIDER, SMS_PROVIDER, EMAIL_PROVIDER],
+  exports: [
+    KYC_PROVIDER,
+    VERIFICATION_PROVIDER,
+    PAYMENT_PROVIDER,
+    BANK_DATA_PROVIDER,
+    SMS_PROVIDER,
+    EMAIL_PROVIDER,
+  ],
 })
 export class ProvidersModule {}

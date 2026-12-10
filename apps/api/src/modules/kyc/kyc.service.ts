@@ -1,69 +1,143 @@
 import { createHmac } from 'node:crypto';
 
-import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  UnprocessableEntityException,
-} from '@nestjs/common';
-import { nameSimilarity } from '@paysplit/shared';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type { LivenessCapableVerificationProvider } from '@paysplit/providers';
+import type { KycLivenessInput, KycVerifyInput } from '@paysplit/shared';
 
 import { PrismaService } from '../../prisma.service';
-import { KYC_PROVIDER } from '../providers/providers.module';
-import type { KycProvider } from '@paysplit/providers';
+import { VERIFICATION_PROVIDER } from '../providers/providers.module';
 
-/** Minimum name similarity between BVN and NIN records (A3). */
-export const KYC_NAME_MATCH_THRESHOLD = 0.8;
-
-export type KycVerificationResult = {
+export type KycStatusView = {
   kycStatus: string;
-  legalName: string | null;
+  verification: {
+    reference: string;
+    status: string;
+    identifierType: string;
+    legalName: string | null;
+    livenessStatus: string | null;
+    createdAt: Date;
+  } | null;
 };
 
-/** BVN/NIN verification: stores only hashes, never raw identifiers. */
+/**
+ * KYC v2 (PRD v2 FR-04): one identifier (BVN or NIN) plus a liveness stage,
+ * through the VerificationProvider port. Raw identifiers are never stored,
+ * returned or logged - only a keyed hash.
+ */
 @Injectable()
 export class KycService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Inject(KYC_PROVIDER) private readonly kyc: KycProvider,
+    @Inject(VERIFICATION_PROVIDER)
+    private readonly verification: LivenessCapableVerificationProvider,
   ) {}
 
-  async verify(
+  async startVerification(
     userId: string,
-    input: { bvn: string; nin: string },
-  ): Promise<KycVerificationResult> {
-    const [bvnResult, ninResult] = await Promise.all([
-      this.kyc.verifyBvn({ bvn: input.bvn }),
-      this.kyc.verifyNin({ nin: input.nin }),
-    ]);
-
-    if (!bvnResult.verified || !ninResult.verified) {
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { kycStatus: 'failed' },
-      });
-      throw new UnprocessableEntityException('identity verification failed');
-    }
-
-    const similarity = nameSimilarity(bvnResult.legalName ?? '', ninResult.legalName ?? '');
-    if (similarity < KYC_NAME_MATCH_THRESHOLD) {
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { kycStatus: 'name_mismatch' },
-      });
-      throw new ForbiddenException('BVN and NIN names do not match');
-    }
-
-    const updated = await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        legalName: bvnResult.legalName,
-        bvnHash: this.hashIdentifier(input.bvn),
-        ninHash: this.hashIdentifier(input.nin),
-        kycStatus: 'verified',
-      },
+    input: KycVerifyInput,
+  ): Promise<{ reference: string; status: string; nextStep?: 'liveness' }> {
+    const result = await this.verification.startKyc({
+      userId,
+      identifierType: input.identifierType,
+      identifier: input.identifier,
     });
-    return { kycStatus: updated.kycStatus, legalName: updated.legalName };
+    const identifierHash = this.hashIdentifier(input.identifier);
+
+    if (result.status === 'rejected') {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.verification.create({
+          data: {
+            userId,
+            provider: 'nigeria-http',
+            reference: result.reference,
+            identifierType: input.identifierType,
+            identifierHash,
+            status: 'rejected',
+          },
+        });
+        await tx.user.update({ where: { id: userId }, data: { kycStatus: 'failed' } });
+      });
+      return { reference: result.reference, status: 'rejected' };
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.verification.create({
+        data: {
+          userId,
+          provider: 'nigeria-http',
+          reference: result.reference,
+          identifierType: input.identifierType,
+          identifierHash,
+          status: 'in_review',
+          legalName: result.legalName ?? null,
+        },
+      });
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          kycStatus: 'in_review',
+          ...(result.legalName ? { legalName: result.legalName } : {}),
+          ...(input.identifierType === 'bvn'
+            ? { bvnHash: identifierHash }
+            : { ninHash: identifierHash }),
+        },
+      });
+    });
+
+    return { reference: result.reference, status: 'in_review', nextStep: 'liveness' };
+  }
+
+  async completeLiveness(
+    userId: string,
+    input: KycLivenessInput,
+  ): Promise<{ kycStatus: string; status: string }> {
+    const verification = await this.prisma.verification.findFirst({
+      where: { userId, reference: input.reference },
+    });
+    if (!verification) {
+      throw new NotFoundException('verification not found');
+    }
+    if (verification.status !== 'in_review') {
+      throw new BadRequestException(`verification is in state ${verification.status}`);
+    }
+
+    const liveness = await this.verification.startLiveness({ reference: input.reference });
+    const approved = liveness.status === 'approved';
+    const status = approved ? 'approved' : 'rejected';
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.verification.update({
+        where: { id: verification.id },
+        data: { status, livenessStatus: liveness.status },
+      });
+      await tx.user.update({
+        where: { id: userId },
+        data: { kycStatus: approved ? 'verified' : 'failed' },
+      });
+    });
+
+    return { kycStatus: approved ? 'verified' : 'failed', status };
+  }
+
+  async getStatus(userId: string): Promise<KycStatusView> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const verification = await this.prisma.verification.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return {
+      kycStatus: user.kycStatus,
+      verification: verification
+        ? {
+            reference: verification.reference,
+            status: verification.status,
+            identifierType: verification.identifierType,
+            legalName: verification.legalName,
+            livenessStatus: verification.livenessStatus,
+            createdAt: verification.createdAt,
+          }
+        : null,
+    };
   }
 
   private hashIdentifier(value: string): string {
