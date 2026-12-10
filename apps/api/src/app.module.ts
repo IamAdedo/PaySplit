@@ -14,6 +14,7 @@ import { MandatesModule } from './modules/mandates/mandates.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { ProvidersModule } from './modules/providers/providers.module';
+import { SalaryModule } from './modules/salary/salary.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { PrismaModule } from './prisma.module';
 
@@ -33,6 +34,7 @@ import { PrismaModule } from './prisma.module';
     LedgerModule,
     AdminModule,
     IncomeModule,
+    SalaryModule,
     WebhooksModule,
   ],
   controllers: [HealthController],

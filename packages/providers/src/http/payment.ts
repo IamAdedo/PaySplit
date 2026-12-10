@@ -1,6 +1,13 @@
 import type { PaymentProvider } from '../interfaces';
 import { normalizeTransferStatus, ProviderError } from '../ports';
-import type { PayInInput, PayInResult, PaymentWebhookEvent, RawProviderEvent } from '../ports';
+import type {
+  PayInInput,
+  PayInResult,
+  PaymentWebhookEvent,
+  RawProviderEvent,
+  VirtualAccount,
+  VirtualAccountProvider,
+} from '../ports';
 import type {
   Address,
   Bank,
@@ -52,7 +59,7 @@ function mapTransferStatus(raw: unknown): TransferStatus {
  * Pointed at `apps/fake-provider` in fake mode; the real adapter reuses the
  * same mapping against Paystack with live credentials.
  */
-export class HttpPaymentProvider implements PaymentProvider {
+export class HttpPaymentProvider implements PaymentProvider, VirtualAccountProvider {
   private readonly baseUrl: string;
   private readonly fetchImpl: FetchLike;
   private readonly webhookSecret?: string;
@@ -208,6 +215,20 @@ export class HttpPaymentProvider implements PaymentProvider {
       status: normalizeTransferStatus(String(data.status ?? 'pending')),
       providerRef: String(data.id ?? ''),
       amountKobo: Number(data.amount ?? input.amountKobo),
+    };
+  }
+
+  async createVirtualAccount(input: { userId: string; name?: string }): Promise<VirtualAccount> {
+    const body = await this.post('/virtual-account', {
+      user_id: input.userId,
+      name: input.name,
+    });
+    const data = asRecord(body.data);
+    return {
+      accountName: String(data.account_name ?? ''),
+      accountNumber: String(data.account_number ?? ''),
+      bankName: String(data.bank_name ?? ''),
+      providerRef: String(data.provider_ref ?? ''),
     };
   }
 

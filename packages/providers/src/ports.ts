@@ -95,6 +95,18 @@ export type PayInInput = {
   narration?: string;
 };
 
+export type VirtualAccount = {
+  accountName: string;
+  accountNumber: string;
+  bankName: string;
+  providerRef: string;
+};
+
+/** Optional provider capability: dedicated virtual salary collection accounts. */
+export interface VirtualAccountProvider {
+  createVirtualAccount(input: { userId: string; name?: string }): Promise<VirtualAccount>;
+}
+
 export type PayInResult = {
   reference: string;
   status: NormalizedTransferStatus;

@@ -233,4 +233,21 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
       },
     };
   });
+
+  app.post('/virtual-account', async (request) => {
+    const body = request.body as { user_id?: string; name?: string };
+    const userId = body.user_id ?? 'anonymous';
+    const existing = state.virtualAccounts.get(userId);
+    if (existing) {
+      return { status: true, data: existing };
+    }
+    const account = {
+      account_name: body.name ?? 'PAYSPLIT USER',
+      account_number: `99${String(Math.floor(Math.random() * 100_000_000)).padStart(8, '0')}`,
+      bank_name: 'Wema Bank',
+      provider_ref: `va_${randomUUID()}`,
+    };
+    state.virtualAccounts.set(userId, account);
+    return { status: true, data: account };
+  });
 }

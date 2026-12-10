@@ -73,6 +73,13 @@ export type SalaryPayinRecord = {
   createdAt: string;
 };
 
+export type VirtualAccountRecord = {
+  account_name: string;
+  account_number: string;
+  bank_name: string;
+  provider_ref: string;
+};
+
 export type KycResultRecord = { verified: boolean; legalName: string | null };
 
 export type WebhookTarget = {
@@ -94,6 +101,7 @@ export type FakeProviderState = {
   messages: DeliveredMessage[];
   salaryPayins: SalaryPayinRecord[];
   kycResults: Map<string, KycResultRecord>;
+  virtualAccounts: Map<string, VirtualAccountRecord>;
 };
 
 function createState(): FakeProviderState {
@@ -124,6 +132,7 @@ function createState(): FakeProviderState {
     messages: [],
     salaryPayins: [],
     kycResults: new Map(),
+    virtualAccounts: new Map(),
   };
 }
 
@@ -144,6 +153,7 @@ export function resetState(): void {
   state.messages.length = 0;
   state.salaryPayins.length = 0;
   state.kycResults.clear();
+  state.virtualAccounts.clear();
 }
 
 /** Merge a partial scenario update. */
