@@ -103,12 +103,15 @@ export function AppShell({ active, children }: { active: AppNavKey; children: Re
           >
             <SearchIcon className="size-5" />
           </button>
-          <div className="flex h-[40px] items-center gap-[8px] rounded-[12px] border border-[#e4e4e4] px-[12px]">
+          <Link
+            href="/settings"
+            className="flex h-[40px] items-center gap-[8px] rounded-[12px] border border-[#e4e4e4] px-[12px] hover:bg-[#f7f8f9]"
+          >
             <span className="flex size-[23px] items-center justify-center rounded-full bg-[#33a7f5] text-[11px] font-semibold text-white">
               {initials}
             </span>
             <span className="max-w-[100px] truncate text-[14px]">{name}</span>
-          </div>
+          </Link>
         </div>
       </header>
 

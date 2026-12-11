@@ -61,7 +61,7 @@ function extractMessage(payload: unknown): string | undefined {
 async function request<T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;
     accessToken?: string;
   } = {},
@@ -223,6 +223,14 @@ export const api = {
   },
   transactionReceipt: (accessToken: string, id: string) =>
     requestText(`/transactions/${id}/receipt`, { accessToken }),
+  settings: (accessToken: string) =>
+    request<{ data: SettingsSummary }>('/settings', { accessToken }),
+  updateSettings: (accessToken: string, body: SettingsUpdate) =>
+    request<{ data: { phone: string; expectedSalaryDay: number | null } }>('/settings', {
+      method: 'PATCH',
+      body,
+      accessToken,
+    }),
   exportTransactionsCsv: (
     accessToken: string,
     range: { type?: string; from?: string; to?: string } = {},
@@ -428,4 +436,22 @@ export type CycleDetail = {
   }>;
   debits: Array<{ id: string; reference: string; amountKobo: number; status: string }>;
   payouts: Array<{ id: string; reference: string; amountKobo: number; status: string }>;
+};
+export type SettingsSummary = {
+  profile: {
+    id: string;
+    email: string;
+    phone: string;
+    legalName: string | null;
+    kycStatus: string;
+  };
+  expectedSalaryDay: number | null;
+  notifications: Record<string, boolean>;
+  salaryAccount: { status: string; accountName: string | null; bankName: string | null } | null;
+};
+
+export type SettingsUpdate = {
+  phone?: string;
+  expectedSalaryDay?: number;
+  notifications?: { email?: boolean; inApp?: boolean };
 };
