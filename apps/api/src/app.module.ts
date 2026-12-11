@@ -16,6 +16,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { PlansModule } from './modules/plans/plans.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { SalaryModule } from './modules/salary/salary.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { SplitModule } from './modules/split/split.module';
 import { SplitRulesModule } from './modules/split-rules/split-rules.module';
 import { TransactionsModule } from './modules/transactions/transactions.module';
@@ -45,6 +46,7 @@ import { PrismaModule } from './prisma.module';
     SplitRulesModule,
     SplitModule,
     TransactionsModule,
+    SettingsModule,
     WebhooksModule,
   ],
   controllers: [HealthController],

@@ -18,6 +18,8 @@ model User {
   legalName    String?  @map("legal_name")
   failedLoginAttempts Int @default(0) @map("failed_login_attempts")
   lockedUntil  DateTime? @map("locked_until") @db.Timestamptz(6)
+  expectedSalaryDay Int? @map("expected_salary_day")
+  notificationPrefs Json @default("{}") @map("notification_prefs")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
