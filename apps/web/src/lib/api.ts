@@ -182,6 +182,31 @@ export const api = {
   destinations: (accessToken: string) =>
     request<{ data: Destination[] }>('/destinations', { accessToken }),
   wallets: (accessToken: string) => request<{ data: WalletSummary[] }>('/wallets', { accessToken }),
+  createWallet: (
+    accessToken: string,
+    body: { name: string; category: string; targetKobo?: number; description?: string },
+  ) => request<{ data: WalletSummary }>('/wallets', { method: 'POST', body, accessToken }),
+  deleteWallet: (accessToken: string, id: string) =>
+    request<void>(`/wallets/${id}`, { method: 'DELETE', accessToken }),
+  beneficiaries: (accessToken: string) =>
+    request<{ data: BeneficiarySummary[] }>('/beneficiaries', { accessToken }),
+  createBeneficiary: (
+    accessToken: string,
+    body: {
+      name: string;
+      category: string;
+      bankCode: string;
+      accountNumber: string;
+      narration?: string;
+    },
+  ) =>
+    request<{ data: BeneficiarySummary }>('/beneficiaries', {
+      method: 'POST',
+      body,
+      accessToken,
+    }),
+  deleteBeneficiary: (accessToken: string, id: string) =>
+    request<void>(`/beneficiaries/${id}`, { method: 'DELETE', accessToken }),
   transactions: (
     accessToken: string,
     query: { limit?: number; type?: string; from?: string; to?: string; cursor?: string } = {},
@@ -295,6 +320,17 @@ export type TransactionSummary = {
   status: string;
   description: string;
   destinationName: string | null;
+  createdAt: string;
+};
+
+export type BeneficiarySummary = {
+  id: string;
+  name: string;
+  category: string;
+  bankCode: string;
+  accountName: string;
+  maskedAccountNumber: string;
+  narration: string | null;
   createdAt: string;
 };
 

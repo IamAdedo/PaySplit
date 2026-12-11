@@ -61,9 +61,7 @@ PaySplit/
 │   ├── providers/        # Adapter interfaces + real & fake implementations
 │   └── config/           # Shared ESLint, TypeScript, and Prettier configs
 ├── infra/                # Dockerfiles, docker-compose.yml, deployment manifests
-├── docs/                 # PaySplit_PRD.md, ADRs, operational runbooks
-├── AGENTS.md             # AI coding agent rules & TDD execution playbook
-└── PaySplit_PRD.md       # Canonical Product Requirements Document
+└── docs/                 # PRDs, AGENTS.md, TOOL_CHOICES.md, TECHNICAL_QA.md, ADRs, runbooks
 ```
 
 ---
@@ -224,12 +222,12 @@ pnpm load:smoke
 
 ## 8. Key Documentation
 
-- **`PaySplit-PRD-v2.md`:** Current consolidated PRD (v1.2 product model + delivery/grading requirements).
+- **`docs/PaySplit-PRD-v2.md`:** Current consolidated PRD (v1.2 product model + delivery/grading requirements).
 - **`docs/prd-v1.2-delta.md`:** What changed from the earlier direct-debit model and the migration plan.
-- **`PaySplit-PRD-v1.md` / `PaySplit-PRD-v0.md`:** Earlier canonical specifications (historical reference).
-- **`AGENTS.md`:** Engineering invariants and step-by-step TDD rules for human developers and AI coding agents.
+- **`docs/PaySplit-PRD-v1.md` / `docs/PaySplit-PRD-v0.md`:** Earlier canonical specifications (historical reference).
+- **`docs/AGENTS.md`:** Engineering invariants and step-by-step TDD rules for human developers and AI coding agents.
 - **`docs/demo-script.md`:** Step-by-step demo runbook (services, seeded accounts, cycle, failure recovery, admin).
 - **`docs/openapi.json`:** Generated OpenAPI document for every API route (`pnpm --filter @paysplit/api openapi:generate`).
 - **`docs/runbooks/`:** Deployment, rollback and key-rotation procedures.
-- **`TECHNICAL_QA.md`:** Interview-style Q&A covering the product, architecture and every tool choice.
-- **`TOOL_CHOICES.md`:** Tool-choice rationale and resolved versions.
+- **`docs/TECHNICAL_QA.md`:** Interview-style Q&A covering the product, architecture and every tool choice.
+- **`docs/TOOL_CHOICES.md`:** Tool-choice rationale and resolved versions.
