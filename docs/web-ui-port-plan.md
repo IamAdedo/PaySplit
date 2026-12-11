@@ -48,3 +48,12 @@ slice by slice, keeping our stack, API and tests.
 `src/components/layout/AppShell` · `src/features/{auth,kyc,setup,dashboard,wallets,
 beneficiaries,split-rules,transactions,profile,notifications,salary-account,destinations,
 reference}` · `src/lib` (api-client, money, pagination, storage) · `src/styles/globals.css`.
+
+## API flow mismatches to resolve
+
+Ported screens must keep the reference (Figma) UX, so where our API differs we adapt the API, not the design.
+
+- **Signup**: the reference collects first name, last name and email, then verifies email and sets a password. Our API requires email + phone + password up front and verifies with an OTP. To match the design we need: first/last name columns, signup without password/phone, a set-password endpoint after verification, and phone collected during profile setup.
+- **Admin login**: the reference uses a separate admin sign-in page; our admin API already supports it.
+- **KYC**: both flows are BVN-or-NIN plus liveness; the reference uses the stepper layout already ported.
+- **Sessions**: the reference stores tokens client-side with an auth context; ours uses the same storage approach, so the context can be ported directly.
