@@ -8,14 +8,13 @@ const API_URL = 'http://localhost:4000/v1';
 export async function onboard(page: Page, request: APIRequestContext): Promise<{ email: string }> {
   const unique = Date.now();
   const email = `e2e-${unique}@example.test`;
-  const phone = `+2348${String(unique).slice(-9)}`;
 
   await page.goto('/signup');
+  await page.getByLabel('First Name').fill('Sola');
+  await page.getByLabel('Last Name').fill('Adeyemi');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Phone').fill(phone);
-  await page.getByLabel('Password').fill('correct-horse-battery');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/verify-otp/);
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page).toHaveURL(/\/verify-email/);
 
   const messagesResponse = await request.get(`${FAKE_PROVIDER_URL}/__admin/messages`);
   const messages = (await messagesResponse.json()) as {
@@ -28,8 +27,17 @@ export async function onboard(page: Page, request: APIRequestContext): Promise<{
   const code = /(\d{6})/.exec(emailMessage!.body)?.[1];
   expect(code).toBeTruthy();
 
-  await page.getByLabel('Verification code').fill(code!);
-  await page.getByRole('button', { name: 'Verify code' }).click();
+  await page.getByLabel('Verification code digit 1').click();
+  await page.keyboard.type(code!);
+  await page.getByRole('button', { name: 'Verify email' }).click();
+  await expect(page).toHaveURL(/\/set-password/);
+
+  await page.getByLabel('Password', { exact: true }).fill('Correct-horse-battery1!');
+  await page.getByLabel('Confirm Password').fill('Correct-horse-battery1!');
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page).toHaveURL(/\/welcome/);
+
+  await page.getByRole('button', { name: 'Continue to KYC' }).click();
   await expect(page).toHaveURL(/\/onboarding/);
 
   await page.getByRole('button', { name: 'Continue' }).click();

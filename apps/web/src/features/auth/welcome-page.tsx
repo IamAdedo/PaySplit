@@ -16,7 +16,7 @@ export function WelcomePage() {
     enabled: tokens !== null,
   });
 
-  const firstName = me.data?.data.email?.split('@')[0] || 'there';
+  const firstName = me.data?.data.firstName || me.data?.data.email?.split('@')[0] || 'there';
 
   return (
     <AuthLayout maxWidth="lg" showCloseButton={false}>

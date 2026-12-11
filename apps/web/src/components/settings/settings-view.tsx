@@ -42,7 +42,7 @@ export function SettingsView() {
     if (!data) {
       return;
     }
-    setPhone(data.profile.phone);
+    setPhone(data.profile.phone ?? '');
     setSalaryDay(data.expectedSalaryDay === null ? '' : String(data.expectedSalaryDay));
     setEmailNotifications(data.notifications.email !== false);
     setInAppNotifications(data.notifications.inApp !== false);

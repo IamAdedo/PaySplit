@@ -10,11 +10,15 @@ export type AuthTokens = {
 export type AuthUser = {
   id: string;
   email: string;
-  phone: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string | null;
   status: string;
   kycStatus: string;
   legalName: string | null;
 };
+
+export type PendingSignup = { email: string; firstName?: string };
 
 export type AuthResult = { user: AuthUser; tokens: AuthTokens };
 
@@ -123,16 +127,57 @@ export const tokenStorage = {
   setStepUp(token: string): void {
     window.localStorage.setItem('paysplit.stepUp', token);
   },
+  getSetupToken(): string | null {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+    return window.sessionStorage.getItem('paysplit.setupToken');
+  },
+  setSetupToken(token: string): void {
+    window.sessionStorage.setItem('paysplit.setupToken', token);
+  },
+  clearSetupToken(): void {
+    window.sessionStorage.removeItem('paysplit.setupToken');
+  },
+  getPendingSignup(): PendingSignup | null {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+    const raw = window.sessionStorage.getItem('paysplit.pendingSignup');
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as PendingSignup;
+    } catch {
+      return null;
+    }
+  },
+  setPendingSignup(data: PendingSignup): void {
+    window.sessionStorage.setItem('paysplit.pendingSignup', JSON.stringify(data));
+  },
+  clearPendingSignup(): void {
+    window.sessionStorage.removeItem('paysplit.pendingSignup');
+  },
 };
 
 export const api = {
-  signup: (body: { email: string; phone: string; password: string }) =>
+  signup: (body: { firstName: string; lastName: string; email: string }) =>
     request<{ data: { userId: string; otpExpiresAt: string } }>('/auth/signup', {
       method: 'POST',
       body,
     }),
+  resendOtp: (body: { email: string }) =>
+    request<{ data: { expiresAt: string } }>('/auth/resend-otp', { method: 'POST', body }),
   verifyOtp: (body: { email: string; code: string }) =>
-    request<{ data: AuthResult }>('/auth/verify-otp', { method: 'POST', body }),
+    request<{ data: { setupToken: string; expiresInSeconds: number } }>('/auth/verify-otp', {
+      method: 'POST',
+      body,
+    }),
+  setPassword: (setupToken: string, body: { password: string }) =>
+    request<{ data: AuthResult }>('/auth/set-password', {
+      method: 'POST',
+      body,
+      accessToken: setupToken,
+    }),
   login: (body: { email: string; password: string; remember?: boolean }) =>
     request<{ data: AuthResult }>('/auth/login', { method: 'POST', body }),
   forgotPassword: (body: { email: string }) =>
@@ -495,7 +540,7 @@ export type SettingsSummary = {
   profile: {
     id: string;
     email: string;
-    phone: string;
+    phone: string | null;
     legalName: string | null;
     kycStatus: string;
   };
