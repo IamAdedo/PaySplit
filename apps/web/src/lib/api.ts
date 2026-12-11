@@ -311,6 +311,58 @@ export const api = {
       body,
       accessToken,
     }),
+  adminLogin: (body: { email: string; password: string; totp: string }) =>
+    request<{ data: { accessToken: string; role: string; expiresInSeconds: number } }>(
+      '/admin/auth/login',
+      { method: 'POST', body },
+    ),
+  adminUsers: (adminToken: string) =>
+    request<{ data: AdminUserRow[] }>('/admin/users', { accessToken: adminToken }),
+  adminCycles: (adminToken: string, status?: string) =>
+    request<{ data: AdminCycle[] }>(
+      `/admin/cycles${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+      { accessToken: adminToken },
+    ),
+  adminPayouts: (adminToken: string, status?: string) =>
+    request<{ data: AdminPayout[] }>(
+      `/admin/payouts${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+      { accessToken: adminToken },
+    ),
+  adminRetryPayout: (adminToken: string, id: string) =>
+    request<{ data: { id: string; status: string; reference: string } }>(
+      `/admin/payouts/${id}/retry`,
+      { method: 'POST', accessToken: adminToken },
+    ),
+  adminReconciliation: (adminToken: string) =>
+    request<{ data: ReconciliationEntry[] }>('/admin/reconciliation', {
+      accessToken: adminToken,
+    }),
+  adminResolveReconciliation: (adminToken: string, id: string) =>
+    request<{ data: { id: string; resolvedAuditId: string } }>(
+      `/admin/reconciliation/${id}/resolve`,
+      { method: 'POST', accessToken: adminToken },
+    ),
+  adminResumeCycle: (adminToken: string, id: string) =>
+    request<{ data: { id: string; status: string } }>(`/admin/cycles/${id}/resume`, {
+      method: 'POST',
+      accessToken: adminToken,
+    }),
+  adminKillSwitch: (adminToken: string) =>
+    request<{ data: { enabled: boolean } }>('/admin/kill-switch', { accessToken: adminToken }),
+  adminSetKillSwitch: (adminToken: string, enabled: boolean) =>
+    request<{ data: { enabled: boolean; pausedCycles: number } }>('/admin/kill-switch', {
+      method: 'POST',
+      body: { enabled },
+      accessToken: adminToken,
+    }),
+  adminSalaryPayins: (adminToken: string) =>
+    request<{ data: AdminSalaryPayin[] }>('/admin/salary-payins', { accessToken: adminToken }),
+  adminInitiateSalaryPayin: (adminToken: string, body: { userId: string; amountKobo: number }) =>
+    request<{ data: { id: string; reference: string; status: string } }>('/admin/salary-payins', {
+      method: 'POST',
+      body,
+      accessToken: adminToken,
+    }),
 };
 
 export type Destination = {
@@ -454,4 +506,74 @@ export type SettingsUpdate = {
   phone?: string;
   expectedSalaryDay?: number;
   notifications?: { email?: boolean; inApp?: boolean };
+};
+export type AdminSalaryPayin = {
+  id: string;
+  userId: string;
+  reference: string;
+  amountKobo: number;
+  status: string;
+  executionId: string | null;
+  createdAt: string;
+};
+
+export type AdminUserRow = {
+  id: string;
+  email: string;
+  phone: string;
+  status: string;
+  kycStatus: string;
+  createdAt: string;
+};
+
+export type AdminCycle = {
+  id: string;
+  userId: string;
+  userEmail: string;
+  period: string;
+  status: string;
+  incomeKobo: number;
+  totalDebitKobo: number;
+  executeAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  payouts: string[];
+};
+
+export type AdminPayout = {
+  id: string;
+  cycleId: string;
+  destinationId: string;
+  reference: string;
+  amountKobo: number;
+  feeKobo: number;
+  status: string;
+  providerRef: string | null;
+  firstAttemptAt: string | null;
+  attempts: number;
+  createdAt: string;
+};
+
+export type ReconciliationEntry = {
+  id: string;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  after: unknown;
+  createdAt: string;
+};
+
+export const adminTokenStorage = {
+  get(): string | null {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+    return window.localStorage.getItem('paysplit.admin');
+  },
+  set(token: string): void {
+    window.localStorage.setItem('paysplit.admin', token);
+  },
+  clear(): void {
+    window.localStorage.removeItem('paysplit.admin');
+  },
 };
