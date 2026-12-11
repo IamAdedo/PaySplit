@@ -142,6 +142,8 @@ export const api = {
     }),
   resetPassword: (body: { email: string; code: string; password: string }) =>
     request<void>('/auth/reset-password', { method: 'POST', body }),
+  logout: (refreshToken: string) =>
+    request<void>('/auth/logout', { method: 'POST', body: { refreshToken } }),
   me: (accessToken: string) => request<{ data: AuthUser }>('/me', { accessToken }),
   banks: () => request<{ data: Array<{ code: string; name: string }> }>('/banks'),
   createBankLink: (accessToken: string, body: { bankCode: string; accountNumber: string }) =>
