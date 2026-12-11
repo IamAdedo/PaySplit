@@ -1,10 +1,11 @@
-import { AuthCard } from '@/components/auth/auth-card';
-import { LoginForm } from '@/components/forms/login-form';
+import { Suspense } from 'react';
 
-export default function LoginPage() {
+import { LoginPage } from '@/features/auth/login-page';
+
+export default function LoginRoute() {
   return (
-    <AuthCard title="Welcome back!" subtitle="Please enter your details, to log in to your account">
-      <LoginForm />
-    </AuthCard>
+    <Suspense fallback={null}>
+      <LoginPage />
+    </Suspense>
   );
 }
