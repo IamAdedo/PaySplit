@@ -8,7 +8,8 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { FieldEncryption, verifyTotp } from '@paysplit/shared';
-import type { AdminLoginInput } from '@paysplit/shared';
+import type { AdminLoginInput, AdminSalaryPayinInput } from '@paysplit/shared';
+import { randomUUID } from 'node:crypto';
 
 import { PrismaService } from '../../prisma.service';
 import { PasswordService } from '../auth/password.service';
@@ -217,5 +218,70 @@ export class AdminService {
       });
       return { id: cycleId, status: 'awaiting_income' };
     });
+  }
+
+  /**
+   * Queues a sandbox salary pay-in for a verified user with an active salary
+   * account. The worker confirms it, posts the salary receipt and runs the split.
+   */
+  async initiateSalaryPayin(
+    adminId: string,
+    input: AdminSalaryPayinInput,
+  ): Promise<{ id: string; reference: string; amountKobo: number; status: string }> {
+    const user = await this.prisma.user.findUnique({ where: { id: input.userId } });
+    if (!user) {
+      throw new NotFoundException('user not found');
+    }
+    if (user.kycStatus !== 'verified') {
+      throw new BadRequestException('user is not KYC verified');
+    }
+    const salaryAccount = await this.prisma.salaryAccount.findUnique({
+      where: { userId: input.userId },
+    });
+    if (!salaryAccount || salaryAccount.status !== 'active') {
+      throw new BadRequestException('user has no active salary account');
+    }
+
+    const payin = await this.prisma.adminSalaryPayin.create({
+      data: {
+        adminId,
+        userId: input.userId,
+        amountKobo: BigInt(input.amountKobo),
+        reference: `pyin_${randomUUID()}`,
+        status: 'pending',
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        actorType: 'admin',
+        actorId: adminId,
+        action: 'admin.salary_payin_initiated',
+        entity: 'admin_salary_payin',
+        entityId: payin.id,
+        after: { userId: input.userId, amountKobo: input.amountKobo },
+      },
+    });
+    return {
+      id: payin.id,
+      reference: payin.reference,
+      amountKobo: Number(payin.amountKobo),
+      status: payin.status,
+    };
+  }
+
+  async listSalaryPayins() {
+    const payins = await this.prisma.adminSalaryPayin.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return payins.map((payin) => ({
+      id: payin.id,
+      userId: payin.userId,
+      reference: payin.reference,
+      amountKobo: Number(payin.amountKobo),
+      status: payin.status,
+      executionId: payin.executionId,
+      createdAt: payin.createdAt,
+    }));
   }
 }

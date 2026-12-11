@@ -391,3 +391,101 @@ describe('reconciliation view (G2)', () => {
     ).toBe(404);
   });
 });
+
+describe('admin salary pay-ins (G2)', () => {
+  it('queues a pay-in for an eligible user and lists it', async () => {
+    const adminToken = await adminLogin();
+    const user = await context.prisma.user.create({
+      data: {
+        email: 'eligible@example.test',
+        phone: '+2348000000012',
+        passwordHash: 'hash',
+        status: 'active',
+        kycStatus: 'verified',
+      },
+    });
+    await context.prisma.salaryAccount.create({
+      data: { userId: user.id, provider: 'paystack', status: 'active' },
+    });
+
+    const created = await api<{ data: { id: string; reference: string; status: string } }>(
+      context.fastify,
+      'POST',
+      '/admin/salary-payins',
+      { userId: user.id, amountKobo: 60_000_000 },
+      adminToken,
+    );
+    expect(created.status).toBe(200);
+    expect(created.body.data.status).toBe('pending');
+    expect(created.body.data.reference).toMatch(/^pyin_/);
+
+    const listed = await api<{ data: Array<{ id: string }> }>(
+      context.fastify,
+      'GET',
+      '/admin/salary-payins',
+      undefined,
+      adminToken,
+    );
+    expect(listed.body.data.map((payin) => payin.id)).toContain(created.body.data.id);
+
+    expect(
+      await context.prisma.auditLog.count({ where: { action: 'admin.salary_payin_initiated' } }),
+    ).toBe(1);
+  });
+
+  it('rejects ineligible users', async () => {
+    const adminToken = await adminLogin();
+    const user = await context.prisma.user.create({
+      data: {
+        email: 'ineligible@example.test',
+        phone: '+2348000000013',
+        passwordHash: 'hash',
+        status: 'active',
+        kycStatus: 'verified',
+      },
+    });
+
+    expect(
+      (
+        await api(
+          context.fastify,
+          'POST',
+          '/admin/salary-payins',
+          { userId: user.id, amountKobo: 1_000 },
+          adminToken,
+        )
+      ).status,
+    ).toBe(400);
+
+    await context.prisma.salaryAccount.create({
+      data: { userId: user.id, provider: 'paystack', status: 'active' },
+    });
+    await context.prisma.user.update({
+      where: { id: user.id },
+      data: { kycStatus: 'in_review' },
+    });
+    expect(
+      (
+        await api(
+          context.fastify,
+          'POST',
+          '/admin/salary-payins',
+          { userId: user.id, amountKobo: 1_000 },
+          adminToken,
+        )
+      ).status,
+    ).toBe(400);
+
+    expect(
+      (
+        await api(
+          context.fastify,
+          'POST',
+          '/admin/salary-payins',
+          { userId: '0197c9be-0000-7000-8000-000000000000', amountKobo: 1_000 },
+          adminToken,
+        )
+      ).status,
+    ).toBe(404);
+  });
+});

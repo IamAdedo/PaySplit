@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   adminLoginSchema,
+  adminSalaryPayinSchema,
   destinationCreateSchema,
   incomeEventConfirmSchema,
   killSwitchSchema,
@@ -122,5 +123,20 @@ describe('planning schemas', () => {
       true,
     );
     expect(incomeEventConfirmSchema.safeParse({ payerFingerprint: '' }).success).toBe(false);
+    expect(
+      adminSalaryPayinSchema.safeParse({
+        userId: '0197c9be-0000-7000-8000-000000000001',
+        amountKobo: 60_000_000,
+      }).success,
+    ).toBe(true);
+    expect(
+      adminSalaryPayinSchema.safeParse({ userId: 'not-a-uuid', amountKobo: 60_000_000 }).success,
+    ).toBe(false);
+    expect(
+      adminSalaryPayinSchema.safeParse({
+        userId: '0197c9be-0000-7000-8000-000000000001',
+        amountKobo: 0,
+      }).success,
+    ).toBe(false);
   });
 });

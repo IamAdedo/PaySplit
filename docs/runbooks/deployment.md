@@ -104,3 +104,6 @@ Configuration notes:
 - [ ] migrations applied (`prisma migrate status`)
 - [ ] a demo signup + OTP + onboarding succeeds
 - [ ] one simulated cycle completes and the ledger stays balanced
+- [ ] Vercel deployment verified through the Vercel MCP tools (deployment
+      status, build logs, runtime errors/logs); fix any reported bugs before the
+      demo is considered green

@@ -64,3 +64,10 @@ export const incomeEventConfirmSchema = z.object({
 });
 
 export type IncomeEventConfirmInput = z.infer<typeof incomeEventConfirmSchema>;
+
+export const adminSalaryPayinSchema = z.object({
+  userId: z.uuid('invalid user id'),
+  amountKobo: z.number().int().positive(),
+});
+
+export type AdminSalaryPayinInput = z.infer<typeof adminSalaryPayinSchema>;

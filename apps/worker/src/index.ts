@@ -5,4 +5,5 @@ export * from './planner';
 export * from './reconciliation';
 export * from './retry';
 export * from './scheduler';
+export * from './payin-processor';
 export * from './split-executor';

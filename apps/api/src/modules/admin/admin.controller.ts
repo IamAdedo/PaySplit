@@ -11,8 +11,8 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { adminLoginSchema, killSwitchSchema } from '@paysplit/shared';
-import type { AdminLoginInput, KillSwitchInput } from '@paysplit/shared';
+import { adminLoginSchema, adminSalaryPayinSchema, killSwitchSchema } from '@paysplit/shared';
+import type { AdminLoginInput, AdminSalaryPayinInput, KillSwitchInput } from '@paysplit/shared';
 
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { AdminGuard } from './admin.guard';
@@ -94,5 +94,21 @@ export class AdminController {
     @Body(new ZodValidationPipe(killSwitchSchema)) body: KillSwitchInput,
   ) {
     return { data: await this.killSwitch.setEnabled(body.enabled, request.admin?.sub ?? '') };
+  }
+
+  @Post('salary-payins')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AdminGuard)
+  async initiateSalaryPayin(
+    @Req() request: AdminRequest,
+    @Body(new ZodValidationPipe(adminSalaryPayinSchema)) body: AdminSalaryPayinInput,
+  ) {
+    return { data: await this.admin.initiateSalaryPayin(request.admin?.sub ?? '', body) };
+  }
+
+  @Get('salary-payins')
+  @UseGuards(AdminGuard)
+  async salaryPayins() {
+    return { data: await this.admin.listSalaryPayins() };
   }
 }
