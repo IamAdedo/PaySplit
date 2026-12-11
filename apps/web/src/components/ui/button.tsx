@@ -1,25 +1,60 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+
+import { cn } from '@/lib/utils';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'brand';
 
-const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-50',
-  secondary:
-    'border border-slate-300 bg-white text-slate-900 hover:bg-slate-100 disabled:opacity-50',
-  ghost: 'text-slate-700 hover:bg-slate-100 disabled:opacity-50',
-  brand:
-    'h-[60px] rounded-[12px] bg-[#33a7f5] text-[16px] font-medium text-white shadow-[0px_1px_2px_0px_rgba(16,24,40,0.05)] hover:bg-[#2b93d8] disabled:opacity-50',
-};
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  isLoading?: boolean;
+  fullWidth?: boolean;
+  children: ReactNode;
+}
 
 export function Button({
-  className = '',
   variant = 'primary',
+  isLoading = false,
+  fullWidth = false,
+  className,
+  disabled,
+  children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+}: ButtonProps) {
+  const resolved = variant === 'brand' ? 'primary' : variant;
+
   return (
     <button
-      className={`inline-flex h-10 items-center justify-center rounded-md px-4 text-sm font-medium transition-colors ${VARIANTS[variant]} ${className}`}
+      disabled={disabled || isLoading}
+      className={cn(
+        'inline-flex h-12 items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60',
+        resolved === 'primary' &&
+          'bg-brand text-white shadow-xs hover:bg-brand-hover active:bg-brand-active',
+        resolved === 'secondary' &&
+          'border border-border bg-surface text-ink-label hover:bg-surface-subtle active:bg-surface-muted',
+        resolved === 'ghost' && 'bg-transparent text-ink-secondary hover:bg-surface-muted',
+        fullWidth && 'w-full',
+        className,
+      )}
       {...props}
-    />
+    >
+      {isLoading ? (
+        <svg className="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="3.5"
+          />
+          <path
+            className="opacity-90"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8v3.5a4.5 4.5 0 00-4.5 4.5H4z"
+          />
+        </svg>
+      ) : null}
+      {children}
+    </button>
   );
 }
