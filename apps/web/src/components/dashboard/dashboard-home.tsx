@@ -239,6 +239,9 @@ export function DashboardHome() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-4">
+              <Link href="/analytics" className="text-[14px] text-[#33a7f5] hover:underline">
+                View analytics
+              </Link>
               <div className="flex gap-4 text-[14px]">
                 <span className="flex items-center gap-2">
                   <span className="size-[7px] rounded-full bg-[#33a7f5]" /> Wallets
