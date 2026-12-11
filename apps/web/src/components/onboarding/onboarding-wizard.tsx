@@ -95,6 +95,13 @@ export function OnboardingWizard() {
     enabled: accessToken !== '',
   });
 
+  // KYC has its own stepper (/kyc); once it is approved, continue with the bank steps.
+  useEffect(() => {
+    if (me.data?.data.kycStatus === 'verified') {
+      setStep((current) => (current === 'profile' ? 'bank' : current));
+    }
+  }, [me.data]);
+
   const [identifierType, setIdentifierType] = useState<'bvn' | 'nin'>('bvn');
   const [identifier, setIdentifier] = useState('');
   const [livenessReference, setLivenessReference] = useState<string | null>(null);

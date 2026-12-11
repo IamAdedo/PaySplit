@@ -84,7 +84,7 @@ export function WelcomePage() {
         <Button variant="secondary" fullWidth onClick={() => router.push('/dashboard')}>
           Go to Dashboard
         </Button>
-        <Button variant="primary" fullWidth onClick={() => router.push('/onboarding')}>
+        <Button variant="primary" fullWidth onClick={() => router.push('/kyc')}>
           Continue to KYC
         </Button>
       </div>

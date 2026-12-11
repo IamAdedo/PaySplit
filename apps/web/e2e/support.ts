@@ -8,6 +8,8 @@ const API_URL = 'http://localhost:4000/v1';
 export async function onboard(page: Page, request: APIRequestContext): Promise<{ email: string }> {
   const unique = Date.now();
   const email = `e2e-${unique}@example.test`;
+  // Unique per run: the phone is stored on the user and must not collide with earlier runs.
+  const phone = `80${String(unique).slice(-8)}`;
 
   await page.goto('/signup');
   await page.getByLabel('First Name').fill('Sola');
@@ -38,14 +40,16 @@ export async function onboard(page: Page, request: APIRequestContext): Promise<{
   await expect(page).toHaveURL(/\/welcome/);
 
   await page.getByRole('button', { name: 'Continue to KYC' }).click();
-  await expect(page).toHaveURL(/\/onboarding/);
+  await expect(page).toHaveURL(/\/kyc/);
 
+  await page.getByLabel('Mobile Phone Number').fill(phone);
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  await page.getByPlaceholder('BVN (11 digits)').fill('12345678901');
-  await expect(page.getByPlaceholder('BVN (11 digits)')).toHaveValue('12345678901');
-  await page.getByRole('button', { name: 'Verify identity' }).click();
-  await page.getByRole('button', { name: 'Complete liveness' }).click();
+  await page.getByPlaceholder('e.g., 22234918239').fill('12345678901');
+  await page.getByRole('button', { name: 'Verify BVN' }).click();
+
+  await page.getByRole('button', { name: 'Take shot' }).click();
+  await page.getByRole('button', { name: 'Continue to Setup Checklist' }).click();
 
   await expect(page.getByRole('heading', { name: 'Link your salary account' })).toBeVisible();
   await page.getByRole('combobox').selectOption('058');

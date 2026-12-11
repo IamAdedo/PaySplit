@@ -27,10 +27,11 @@ interface FormSelectProps extends Omit<
   defaultValue?: string;
 }
 
-const setNativeSelectValue = Object.getOwnPropertyDescriptor(
-  HTMLSelectElement.prototype,
-  'value',
-)?.set;
+// Client-only: this module is also evaluated during server prerendering, where the DOM is absent.
+const setNativeSelectValue =
+  typeof HTMLSelectElement === 'undefined'
+    ? undefined
+    : Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
 
 /**
  * Labelled, searchable dropdown.
