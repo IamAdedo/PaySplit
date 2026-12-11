@@ -169,7 +169,7 @@ export function TransactionsView() {
       ) : null}
 
       {items.length > 0 ? (
-        <div className="overflow-hidden rounded-[20px] border border-[#e4e4e4] bg-white">
+        <div className="overflow-x-auto rounded-[20px] border border-[#e4e4e4] bg-white">
           <table className="w-full text-left text-[14px]">
             <thead className="bg-[#f9f9f9] text-[#555653]">
               <tr>
