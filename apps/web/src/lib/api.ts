@@ -221,6 +221,19 @@ export const api = {
       { accessToken },
     );
   },
+  transactionReceipt: (accessToken: string, id: string) =>
+    requestText(`/transactions/${id}/receipt`, { accessToken }),
+  exportTransactionsCsv: (
+    accessToken: string,
+    range: { type?: string; from?: string; to?: string } = {},
+  ) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(range)) {
+      if (value !== undefined) params.set(key, value);
+    }
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    return requestText(`/transactions/export.csv${suffix}`, { accessToken });
+  },
   createDestination: (
     accessToken: string,
     body: { kind: 'person' | 'savings'; label: string; bankCode: string; accountNumber: string },

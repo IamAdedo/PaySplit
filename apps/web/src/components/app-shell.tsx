@@ -11,7 +11,7 @@ export type AppNavKey = 'dashboard' | 'transactions' | 'wallet' | 'split-rules';
 
 const NAV_ITEMS: Array<{ key: AppNavKey; label: string; href: string }> = [
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard' },
-  { key: 'transactions', label: 'Transactions', href: '/cycles' },
+  { key: 'transactions', label: 'Transactions', href: '/transactions' },
   { key: 'wallet', label: 'My Wallet', href: '/wallet' },
   { key: 'split-rules', label: 'Split Rules', href: '/plan' },
 ];
