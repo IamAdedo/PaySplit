@@ -1,16 +1,16 @@
+import { AppShell } from '@/components/app-shell';
 import { OnboardingWizard } from '@/components/onboarding/onboarding-wizard';
-import { Card } from '@/components/ui/card';
 
 export default function OnboardingPage() {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-12">
-      <h1 className="text-2xl font-semibold">Set up PaySplit</h1>
-      <p className="mt-1 mb-6 text-sm text-slate-600">
-        Verify your identity, link your salary account and authorize your direct debit mandate.
-      </p>
-      <Card>
+    <AppShell active="dashboard">
+      <div className="mx-auto max-w-[1400px]">
+        <div className="mb-4 space-y-1">
+          <h1 className="text-[24px] font-medium text-[#171918]">Complete KYC</h1>
+          <p className="text-[14px] text-[#475467]">Dashboard / Onboarding</p>
+        </div>
         <OnboardingWizard />
-      </Card>
-    </main>
+      </div>
+    </AppShell>
   );
 }
