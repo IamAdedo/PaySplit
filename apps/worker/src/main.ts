@@ -4,6 +4,7 @@ import { processFailedPayouts } from './retry';
 import { dispatchPendingNotifications } from './notification-dispatcher';
 import { processPendingSalaryPayins } from './payin-processor';
 import { processPendingManualSplits } from './split-executor';
+import { processPendingWalletMovements } from './wallet-movement-processor';
 import { startWorkers } from './queue';
 
 async function main(): Promise<void> {
@@ -16,6 +17,7 @@ async function main(): Promise<void> {
     await dispatchPendingNotifications(deps);
     await processPendingSalaryPayins(deps);
     await processPendingManualSplits(deps);
+    await processPendingWalletMovements(deps);
     await deps.prisma.$disconnect();
     return;
   }

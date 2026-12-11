@@ -30,6 +30,12 @@ export const walletCreateSchema = z.object({
 
 export const walletUpdateSchema = walletCreateSchema.partial();
 
+export const walletMoveSchema = z.object({
+  amountKobo: z.number().int().positive(),
+});
+
+export type WalletMoveInput = z.infer<typeof walletMoveSchema>;
+
 export type WalletCreateInput = z.infer<typeof walletCreateSchema>;
 export type WalletUpdateInput = z.infer<typeof walletUpdateSchema>;
 

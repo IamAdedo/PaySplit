@@ -6,6 +6,7 @@ import {
   splitRuleCreateSchema,
   splitRuleUpdateSchema,
   walletCreateSchema,
+  walletMoveSchema,
   walletUpdateSchema,
 } from './index';
 
@@ -24,6 +25,9 @@ describe('wallet schemas', () => {
       walletCreateSchema.safeParse({ name: 'X', category: 'rent', targetKobo: 0 }).success,
     ).toBe(false);
     expect(walletUpdateSchema.safeParse({}).success).toBe(true);
+    expect(walletMoveSchema.safeParse({ amountKobo: 5_000 }).success).toBe(true);
+    expect(walletMoveSchema.safeParse({ amountKobo: 0 }).success).toBe(false);
+    expect(walletMoveSchema.safeParse({ amountKobo: 1.5 }).success).toBe(false);
   });
 });
 

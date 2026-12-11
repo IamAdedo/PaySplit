@@ -1,6 +1,13 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Wallet } from '@prisma/client';
-import type { WalletCreateInput, WalletUpdateInput } from '@paysplit/shared';
+import type { WalletCreateInput, WalletMoveInput, WalletUpdateInput } from '@paysplit/shared';
+import { randomUUID } from 'node:crypto';
 
 import { PrismaService } from '../../prisma.service';
 
@@ -58,6 +65,40 @@ export class WalletsService {
       },
     });
     return this.toView(updated, await this.balanceKobo(walletId));
+  }
+
+  /**
+   * Requests an internal movement from the wallet back to the salary account
+   * (PRD v2 FR-11). The worker posts the ledger entries; the reference is
+   * persisted before any processing.
+   */
+  async moveToSalary(
+    userId: string,
+    walletId: string,
+    input: WalletMoveInput,
+  ): Promise<{ id: string; reference: string; amountKobo: number; status: string }> {
+    await this.findOwned(userId, walletId);
+    const balance = await this.balanceKobo(walletId);
+    if (input.amountKobo > balance) {
+      throw new BadRequestException('amount exceeds the wallet balance');
+    }
+
+    const movement = await this.prisma.walletMovement.create({
+      data: {
+        walletId,
+        userId,
+        amountKobo: BigInt(input.amountKobo),
+        direction: 'to_salary',
+        reference: `wmv_${randomUUID()}`,
+        status: 'pending',
+      },
+    });
+    return {
+      id: movement.id,
+      reference: movement.reference,
+      amountKobo: Number(movement.amountKobo),
+      status: movement.status,
+    };
   }
 
   async remove(userId: string, walletId: string): Promise<void> {

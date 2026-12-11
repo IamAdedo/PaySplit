@@ -165,6 +165,54 @@ describe('wallets', () => {
     expect(user.id).toBeTruthy();
   });
 
+  it('requests a wallet-to-salary movement and validates the balance', async () => {
+    const tokens = await onboard(context.fastify);
+    const wallet = await createWallet(tokens);
+    const provider = await context.prisma.ledgerAccount.upsert({
+      where: { code: 'provider:balance' },
+      update: {},
+      create: { code: 'provider:balance', kind: 'asset' },
+    });
+    const walletAccount = await context.prisma.ledgerAccount.create({
+      data: { code: `ext:wallet:${wallet.id}`, kind: 'asset' },
+    });
+    await context.prisma.ledgerTransaction.create({
+      data: {
+        kind: 'wallet_allocation',
+        idempotencyKey: `fund-${Date.now()}`,
+        entries: {
+          create: [
+            { accountId: walletAccount.id, amountKobo: 25_000n },
+            { accountId: provider.id, amountKobo: -25_000n },
+          ],
+        },
+      },
+    });
+
+    const moved = await api<{ data: { status: string; amountKobo: number; reference: string } }>(
+      context.fastify,
+      'POST',
+      `/wallets/${wallet.id}/move-to-salary`,
+      { amountKobo: 10_000 },
+      tokens.accessToken,
+    );
+    expect(moved.status).toBe(200);
+    expect(moved.body.data).toMatchObject({ status: 'pending', amountKobo: 10_000 });
+    expect(moved.body.data.reference).toMatch(/^wmv_/);
+
+    expect(
+      (
+        await api(
+          context.fastify,
+          'POST',
+          `/wallets/${wallet.id}/move-to-salary`,
+          { amountKobo: 30_000 },
+          tokens.accessToken,
+        )
+      ).status,
+    ).toBe(400);
+  });
+
   it('enforces ownership and validation', async () => {
     const tokens = await onboard(context.fastify);
     const wallet = await createWallet(tokens);

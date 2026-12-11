@@ -8,6 +8,7 @@ import { executeCycle } from './executor';
 import { dispatchPendingNotifications } from './notification-dispatcher';
 import { processPendingSalaryPayins } from './payin-processor';
 import { processPendingManualSplits } from './split-executor';
+import { processPendingWalletMovements } from './wallet-movement-processor';
 
 export const CYCLE_QUEUE = 'cycles';
 
@@ -56,6 +57,11 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
     { every: 15_000 },
     { name: 'process-manual-splits' },
   );
+  await queue.upsertJobScheduler(
+    'process-wallet-movements',
+    { every: 30_000 },
+    { name: 'process-wallet-movements' },
+  );
 
   const worker = new Worker(
     CYCLE_QUEUE,
@@ -75,6 +81,8 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
           return processPendingSalaryPayins(deps);
         case 'process-manual-splits':
           return processPendingManualSplits(deps);
+        case 'process-wallet-movements':
+          return processPendingWalletMovements(deps);
         case 'execute-cycle': {
           const data = job.data as { cycleId: string };
           return executeCycle(deps, data.cycleId);

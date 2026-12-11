@@ -11,8 +11,8 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { walletCreateSchema, walletUpdateSchema } from '@paysplit/shared';
-import type { WalletCreateInput, WalletUpdateInput } from '@paysplit/shared';
+import { walletCreateSchema, walletMoveSchema, walletUpdateSchema } from '@paysplit/shared';
+import type { WalletCreateInput, WalletMoveInput, WalletUpdateInput } from '@paysplit/shared';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { JwtAuthGuard } from '../../common/jwt-auth.guard';
@@ -50,6 +50,16 @@ export class WalletsController {
     @Body(new ZodValidationPipe(walletUpdateSchema)) body: WalletUpdateInput,
   ) {
     return { data: await this.wallets.update(user.sub, id, body) };
+  }
+
+  @Post(':id/move-to-salary')
+  @HttpCode(HttpStatus.OK)
+  async moveToSalary(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(walletMoveSchema)) body: WalletMoveInput,
+  ) {
+    return { data: await this.wallets.moveToSalary(user.sub, id, body) };
   }
 
   @Delete(':id')
