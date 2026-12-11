@@ -53,7 +53,7 @@ reference}` · `src/lib` (api-client, money, pagination, storage) · `src/styles
 
 Ported screens must keep the reference (Figma) UX, so where our API differs we adapt the API, not the design.
 
-- **Signup**: the reference collects first name, last name and email, then verifies email and sets a password. Our API requires email + phone + password up front and verifies with an OTP. To match the design we need: first/last name columns, signup without password/phone, a set-password endpoint after verification, and phone collected during profile setup.
+- **Signup** (done): the reference collects first name, last name and email, then verifies email and sets a password. The API now matches: first/last name columns, signup without password/phone, email OTP, a setup token from `verify-otp`, `POST /auth/set-password` to activate the account, and phone collected during profile setup.
 - **Admin login**: the reference uses a separate admin sign-in page; our admin API already supports it.
 - **KYC**: both flows are BVN-or-NIN plus liveness; the reference uses the stepper layout already ported.
 - **Sessions**: the reference stores tokens client-side with an auth context; ours uses the same storage approach, so the context can be ported directly.

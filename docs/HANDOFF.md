@@ -87,8 +87,9 @@ statuses.
 
 ### API (`apps/api`)
 
-Auth (signup/OTP, login, refresh rotation + reuse detection, logout, password
-reset, step-up OTP, lockouts, rate limits), KYC v2 (BVN-or-NIN + liveness),
+Auth (signup with first/last name + email, email OTP, setup token, set-password,
+login, refresh rotation + reuse detection, logout, password reset, step-up OTP,
+lockouts, rate limits), KYC v2 (BVN-or-NIN + liveness),
 salary accounts, admin salary pay-ins, wallets, beneficiaries, split rules,
 Run Now preview/request, transactions (feed/detail/receipt/CSV), settings,
 admin (MFA login, users/cycles/payouts, payout retry, reconciliation, cycle
@@ -150,33 +151,34 @@ Ported and committed (all from the reference):
 - Screens/features: landing page (hero image asset!), login page, forgot-password
   flow (route wired), welcome page, auth layout modal, sign-out dialog,
   `not-found` screen, password rules.
+- **Signup flow**: `signup`, `verify-email` and `set-password` pages, with the
+  matching API change (signup takes first/last name + email only, the OTP is
+  emailed, `verify-otp` returns a 15-minute setup token, `POST /auth/set-password`
+  activates the account and returns the session). Phone is now optional on the
+  user and is collected later in profile setup.
 
 Still to port (queue):
 
-1. **Signup flow** - needs a backend change first: add first/last name columns,
-   allow signup with just name+email, add `POST /auth/set-password` after email
-   verification, move phone into profile. Then port `signup`, `verify-email`,
-   `set-password` pages.
-2. **KYC screens**: `KycStepperSidebar`, `ProfileBasicsStep`,
+1. **KYC screens**: `KycStepperSidebar`, `ProfileBasicsStep`,
    `IdentityVerificationStep`, `LivenessStep`, `IdentityApprovedModal`, `KycPage`.
-3. **Setup wizard + salary account**: `SetupStepper`, `IncomeStep`,
+2. **Setup wizard + salary account**: `SetupStepper`, `IncomeStep`,
    `RecipientStep`, `RuleStep`, `WalletStep`, `SimulateCreditForm`,
    `AccountDetailsDialog`.
-4. **Dashboard**: `DashboardHero`, `SummaryCards`, `CashFlowChart`,
+3. **Dashboard**: `DashboardHero`, `SummaryCards`, `CashFlowChart`,
    `SalaryPartitionCard`, `DashboardWalletsCard`, `RecentActivityCard`,
    `NotificationStack`, `Onboarding`.
-5. **Money features**: wallets (`WalletsTab`, `WalletCard`, `WalletFormModal`,
+4. **Money features**: wallets (`WalletsTab`, `WalletCard`, `WalletFormModal`,
    `MoveFundsModal`, `WalletDetailPage`), beneficiaries (`BeneficiariesTab`,
    `BeneficiaryFormModal`, `BeneficiaryDetailPage`), split rules
    (`SplitRulesTable`, `SplitRuleFormModal`, `AllocationSummary`), transactions
    (`TransactionsTable`, `TransactionDetailsDrawer`, `ExportStatementButton`,
    `receipt.ts`), destinations page.
-6. **Profile & notifications**: `ProfilePage` sections, `NotificationsMenu`.
-7. **Admin pages**: `AdminLoginPage`, admin console screens.
-8. **Mobile layouts** per the mobile frames (the shell already has a mobile
+5. **Profile & notifications**: `ProfilePage` sections, `NotificationsMenu`.
+6. **Admin pages**: `AdminLoginPage`, admin console screens.
+7. **Mobile layouts** per the mobile frames (the shell already has a mobile
    bottom nav).
-9. Retire superseded hand-built components and update the Playwright journeys
-   to the new UI.
+8. Retire the remaining superseded hand-built components and update the
+   Playwright journeys to the new UI.
 
 ## 7. Operational gotchas (learned the hard way)
 
