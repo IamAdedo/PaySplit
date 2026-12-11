@@ -181,6 +181,21 @@ export const api = {
   plan: (accessToken: string) => request<{ data: PlanDetail }>('/plan', { accessToken }),
   destinations: (accessToken: string) =>
     request<{ data: Destination[] }>('/destinations', { accessToken }),
+  wallets: (accessToken: string) => request<{ data: WalletSummary[] }>('/wallets', { accessToken }),
+  transactions: (
+    accessToken: string,
+    query: { limit?: number; type?: string; from?: string; to?: string; cursor?: string } = {},
+  ) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    return request<{ data: { items: TransactionSummary[]; nextCursor: string | null } }>(
+      `/transactions${suffix}`,
+      { accessToken },
+    );
+  },
   createDestination: (
     accessToken: string,
     body: { kind: 'person' | 'savings'; label: string; bankCode: string; accountNumber: string },
@@ -259,6 +274,28 @@ export type Destination = {
   bankCode: string;
   accountName: string;
   confirmedAt: string | null;
+};
+
+export type WalletSummary = {
+  id: string;
+  name: string;
+  category: string;
+  targetKobo: number | null;
+  description: string | null;
+  balanceKobo: number;
+  targetProgressBps: number | null;
+  createdAt: string;
+};
+
+export type TransactionSummary = {
+  id: string;
+  type: string;
+  reference: string | null;
+  amountKobo: number;
+  status: string;
+  description: string;
+  destinationName: string | null;
+  createdAt: string;
 };
 
 export type PlanRulePayload = {
