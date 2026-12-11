@@ -1,0 +1,943 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "operationId": "HealthController_health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Health"]
+      }
+    },
+    "/v1/health/ready": {
+      "get": {
+        "operationId": "HealthController_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Health"]
+      }
+    },
+    "/v1/auth/signup": {
+      "post": {
+        "operationId": "AuthController_signup",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/auth/resend-otp": {
+      "post": {
+        "operationId": "AuthController_resendOtp",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/auth/verify-otp": {
+      "post": {
+        "operationId": "AuthController_verifyOtp",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/auth/forgot-password": {
+      "post": {
+        "operationId": "AuthController_forgotPassword",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/auth/reset-password": {
+      "post": {
+        "operationId": "AuthController_resetPassword",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/auth/step-up/request": {
+      "post": {
+        "operationId": "AuthController_requestStepUp",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/auth/step-up/verify": {
+      "post": {
+        "operationId": "AuthController_verifyStepUp",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "MeController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Me"]
+      }
+    },
+    "/v1/kyc/verify": {
+      "post": {
+        "operationId": "KycController_verify",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Kyc"]
+      }
+    },
+    "/v1/kyc/liveness": {
+      "post": {
+        "operationId": "KycController_liveness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Kyc"]
+      }
+    },
+    "/v1/kyc/status": {
+      "get": {
+        "operationId": "KycController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Kyc"]
+      }
+    },
+    "/v1/banks": {
+      "get": {
+        "operationId": "BankLinksController_banks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["BankLinks"]
+      }
+    },
+    "/v1/bank-links": {
+      "post": {
+        "operationId": "BankLinksController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["BankLinks"]
+      }
+    },
+    "/v1/bank-links/{id}/confirm": {
+      "post": {
+        "operationId": "BankLinksController_confirm",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["BankLinks"]
+      }
+    },
+    "/v1/mandates": {
+      "post": {
+        "operationId": "MandatesController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Mandates"]
+      }
+    },
+    "/v1/mandates/current": {
+      "get": {
+        "operationId": "MandatesController_current",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Mandates"]
+      },
+      "delete": {
+        "operationId": "MandatesController_revoke",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Mandates"]
+      }
+    },
+    "/v1/destinations": {
+      "post": {
+        "operationId": "DestinationsController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Destinations"]
+      },
+      "get": {
+        "operationId": "DestinationsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Destinations"]
+      }
+    },
+    "/v1/destinations/{id}/confirm": {
+      "post": {
+        "operationId": "DestinationsController_confirm",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Destinations"]
+      }
+    },
+    "/v1/destinations/{id}": {
+      "delete": {
+        "operationId": "DestinationsController_remove",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["Destinations"]
+      }
+    },
+    "/v1/plan": {
+      "get": {
+        "operationId": "PlansController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Plans"]
+      },
+      "put": {
+        "operationId": "PlansController_upsert",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Plans"]
+      }
+    },
+    "/v1/plan/preview": {
+      "post": {
+        "operationId": "PlansController_preview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Plans"]
+      }
+    },
+    "/v1/plan/activate": {
+      "post": {
+        "operationId": "PlansController_activate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Plans"]
+      }
+    },
+    "/v1/plan/pause": {
+      "post": {
+        "operationId": "PlansController_pause",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Plans"]
+      }
+    },
+    "/v1/cycles": {
+      "get": {
+        "operationId": "CyclesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Cycles"]
+      }
+    },
+    "/v1/cycles/{id}": {
+      "get": {
+        "operationId": "CyclesController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Cycles"]
+      }
+    },
+    "/v1/cycles/run-now": {
+      "post": {
+        "operationId": "CyclesController_runNow",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Cycles"]
+      }
+    },
+    "/v1/cycles/skip": {
+      "post": {
+        "operationId": "CyclesController_skip",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Cycles"]
+      }
+    },
+    "/v1/cycles/{id}/cancel": {
+      "post": {
+        "operationId": "CyclesController_cancel",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Cycles"]
+      }
+    },
+    "/v1/ledger/export.csv": {
+      "get": {
+        "operationId": "LedgerController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Ledger"]
+      }
+    },
+    "/v1/admin/auth/login": {
+      "post": {
+        "operationId": "AdminController_login",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      }
+    },
+    "/v1/admin/users": {
+      "get": {
+        "operationId": "AdminController_users",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      }
+    },
+    "/v1/admin/cycles": {
+      "get": {
+        "operationId": "AdminController_cycles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      }
+    },
+    "/v1/admin/payouts": {
+      "get": {
+        "operationId": "AdminController_payouts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      }
+    },
+    "/v1/admin/payouts/{id}/retry": {
+      "post": {
+        "operationId": "AdminController_retryPayout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      }
+    },
+    "/v1/admin/reconciliation": {
+      "get": {
+        "operationId": "AdminController_reconciliation",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      }
+    },
+    "/v1/admin/reconciliation/{id}/resolve": {
+      "post": {
+        "operationId": "AdminController_resolve",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      }
+    },
+    "/v1/admin/cycles/{id}/resume": {
+      "post": {
+        "operationId": "AdminController_resume",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      }
+    },
+    "/v1/admin/kill-switch": {
+      "get": {
+        "operationId": "AdminController_killSwitchState",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      },
+      "post": {
+        "operationId": "AdminController_setKillSwitch",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      }
+    },
+    "/v1/admin/salary-payins": {
+      "post": {
+        "operationId": "AdminController_initiateSalaryPayin",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      },
+      "get": {
+        "operationId": "AdminController_salaryPayins",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Admin"]
+      }
+    },
+    "/v1/income-events": {
+      "get": {
+        "operationId": "IncomeEventsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["IncomeEvents"]
+      }
+    },
+    "/v1/income-events/{id}/confirm": {
+      "post": {
+        "operationId": "IncomeEventsController_confirm",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["IncomeEvents"]
+      }
+    },
+    "/v1/income-events/{id}/reject": {
+      "post": {
+        "operationId": "IncomeEventsController_reject",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["IncomeEvents"]
+      }
+    },
+    "/v1/salary-account": {
+      "get": {
+        "operationId": "SalaryAccountController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["SalaryAccount"]
+      }
+    },
+    "/v1/salary-account/provision": {
+      "post": {
+        "operationId": "SalaryAccountController_provision",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["SalaryAccount"]
+      }
+    },
+    "/v1/wallets": {
+      "post": {
+        "operationId": "WalletsController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Wallets"]
+      },
+      "get": {
+        "operationId": "WalletsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Wallets"]
+      }
+    },
+    "/v1/wallets/{id}": {
+      "get": {
+        "operationId": "WalletsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Wallets"]
+      },
+      "patch": {
+        "operationId": "WalletsController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Wallets"]
+      },
+      "delete": {
+        "operationId": "WalletsController_remove",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["Wallets"]
+      }
+    },
+    "/v1/beneficiaries": {
+      "post": {
+        "operationId": "BeneficiariesController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Beneficiaries"]
+      },
+      "get": {
+        "operationId": "BeneficiariesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Beneficiaries"]
+      }
+    },
+    "/v1/beneficiaries/{id}": {
+      "get": {
+        "operationId": "BeneficiariesController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Beneficiaries"]
+      },
+      "patch": {
+        "operationId": "BeneficiariesController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Beneficiaries"]
+      },
+      "delete": {
+        "operationId": "BeneficiariesController_remove",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["Beneficiaries"]
+      }
+    },
+    "/v1/split-rules": {
+      "post": {
+        "operationId": "SplitRulesController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["SplitRules"]
+      },
+      "get": {
+        "operationId": "SplitRulesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["SplitRules"]
+      }
+    },
+    "/v1/split-rules/{id}": {
+      "get": {
+        "operationId": "SplitRulesController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["SplitRules"]
+      },
+      "patch": {
+        "operationId": "SplitRulesController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["SplitRules"]
+      },
+      "delete": {
+        "operationId": "SplitRulesController_remove",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["SplitRules"]
+      }
+    },
+    "/v1/split-rules/{id}/activate": {
+      "post": {
+        "operationId": "SplitRulesController_activate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["SplitRules"]
+      }
+    },
+    "/v1/split-rules/{id}/pause": {
+      "post": {
+        "operationId": "SplitRulesController_pause",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["SplitRules"]
+      }
+    },
+    "/v1/split/run-now/preview": {
+      "post": {
+        "operationId": "SplitController_preview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Split"]
+      }
+    },
+    "/v1/split/run-now": {
+      "post": {
+        "operationId": "SplitController_runNow",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Split"]
+      }
+    },
+    "/v1/transactions": {
+      "get": {
+        "operationId": "TransactionsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Transactions"]
+      }
+    },
+    "/v1/transactions/export.csv": {
+      "get": {
+        "operationId": "TransactionsController_exportCsv",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Transactions"]
+      }
+    },
+    "/v1/transactions/{id}/receipt": {
+      "get": {
+        "operationId": "TransactionsController_receipt",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Transactions"]
+      }
+    },
+    "/v1/transactions/{id}": {
+      "get": {
+        "operationId": "TransactionsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Transactions"]
+      }
+    },
+    "/v1/webhooks/paystack": {
+      "post": {
+        "operationId": "WebhooksController_paystack",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Webhooks"]
+      }
+    },
+    "/v1/webhooks/mono": {
+      "post": {
+        "operationId": "WebhooksController_mono",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Webhooks"]
+      }
+    }
+  },
+  "info": {
+    "title": "PaySplit API",
+    "description": "Salary splitting for Nigeria: auth, KYC, salary accounts, wallets, beneficiaries, split rules, admin.",
+    "version": "2.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {}
+  }
+}

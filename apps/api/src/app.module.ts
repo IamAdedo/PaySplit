@@ -18,6 +18,7 @@ import { ProvidersModule } from './modules/providers/providers.module';
 import { SalaryModule } from './modules/salary/salary.module';
 import { SplitModule } from './modules/split/split.module';
 import { SplitRulesModule } from './modules/split-rules/split-rules.module';
+import { TransactionsModule } from './modules/transactions/transactions.module';
 import { WalletsModule } from './modules/wallets/wallets.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { PrismaModule } from './prisma.module';
@@ -43,6 +44,7 @@ import { PrismaModule } from './prisma.module';
     BeneficiariesModule,
     SplitRulesModule,
     SplitModule,
+    TransactionsModule,
     WebhooksModule,
   ],
   controllers: [HealthController],

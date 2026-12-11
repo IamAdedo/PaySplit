@@ -817,4 +817,6 @@ provider in test mode.
 
 Replace the in-memory rate limiter with Redis, run integration tests in
 Testcontainers for isolation, enforce a non-owner DB role for the ledger, and
-add OpenAPI generation plus observability before any pilot.
+add observability (Sentry/tracing) before any pilot. The OpenAPI document is
+generated from the Nest route table (`docs/openapi.json`), so annotating
+request/response schemas per endpoint is the next documentation improvement.

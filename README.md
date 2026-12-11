@@ -179,7 +179,7 @@ docker compose -f infra/docker-compose.yml up --build
 
 - **Web App & Admin Console:** `http://localhost:3000`
 - **API Base URL:** `http://localhost:4000/v1`
-- **OpenAPI / Swagger Docs:** `http://localhost:4000/docs`
+- **OpenAPI:** `docs/openapi.json` (generated with `pnpm --filter @paysplit/api openapi:generate`)
 - **Fake Provider Admin & Scenario UI:** `http://localhost:4010`
 
 ---
@@ -229,6 +229,7 @@ pnpm load:smoke
 - **`PaySplit-PRD-v1.md` / `PaySplit-PRD-v0.md`:** Earlier canonical specifications (historical reference).
 - **`AGENTS.md`:** Engineering invariants and step-by-step TDD rules for human developers and AI coding agents.
 - **`docs/demo-script.md`:** Step-by-step demo runbook (services, seeded accounts, cycle, failure recovery, admin).
+- **`docs/openapi.json`:** Generated OpenAPI document for every API route (`pnpm --filter @paysplit/api openapi:generate`).
 - **`docs/runbooks/`:** Deployment, rollback and key-rotation procedures.
 - **`TECHNICAL_QA.md`:** Interview-style Q&A covering the product, architecture and every tool choice.
 - **`TOOL_CHOICES.md`:** Tool-choice rationale and resolved versions.
