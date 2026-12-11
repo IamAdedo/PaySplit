@@ -4,12 +4,22 @@ import {
   destinationAccountCode,
   PROVIDER_BALANCE_ACCOUNT,
   PROVIDER_FEES_ACCOUNT,
+  SALARY_INCOME_ACCOUNT,
   userBankAccountCode,
+  walletAccountCode,
 } from './accounts';
 import { LedgerError } from './errors';
 
 export type LedgerTransactionKind =
-  'direct_debit' | 'payout' | 'payout_reversal' | 'provider_fee' | 'payout_refund';
+  | 'direct_debit'
+  | 'payout'
+  | 'payout_reversal'
+  | 'provider_fee'
+  | 'payout_refund'
+  | 'salary_receipt'
+  | 'wallet_allocation'
+  | 'beneficiary_payout'
+  | 'wallet_to_salary';
 
 /**
  * One ledger entry to post. `amountKobo` is signed: positive = debit,
@@ -187,6 +197,75 @@ export function postPayoutReversal(input: {
     ],
     input.cycleId,
   );
+}
+
+/** Salary confirmed in the collection account: provider balance debit, income credit. */
+export function postSalaryReceipt(input: {
+  amountKobo: number;
+  idempotencyKey: string;
+  cycleId?: string;
+}): LedgerTransactionDraft {
+  assertPositiveKobo(input.amountKobo, 'amountKobo');
+  return draft(
+    'salary_receipt',
+    input.idempotencyKey,
+    [
+      entry(PROVIDER_BALANCE_ACCOUNT, input.amountKobo),
+      entry(SALARY_INCOME_ACCOUNT, -input.amountKobo),
+    ],
+    input.cycleId,
+  );
+}
+
+/** Salary allocated into an internal wallet: wallet debit, provider balance credit. */
+export function postWalletAllocation(input: {
+  walletId: string;
+  amountKobo: number;
+  idempotencyKey: string;
+  cycleId?: string;
+}): LedgerTransactionDraft {
+  assertPositiveKobo(input.amountKobo, 'amountKobo');
+  return draft(
+    'wallet_allocation',
+    input.idempotencyKey,
+    [
+      entry(walletAccountCode(input.walletId), input.amountKobo),
+      entry(PROVIDER_BALANCE_ACCOUNT, -input.amountKobo),
+    ],
+    input.cycleId,
+  );
+}
+
+/** Beneficiary transfer succeeded: destination debit, provider balance credit. */
+export function postBeneficiaryPayout(input: {
+  beneficiaryId: string;
+  amountKobo: number;
+  idempotencyKey: string;
+  cycleId?: string;
+}): LedgerTransactionDraft {
+  assertPositiveKobo(input.amountKobo, 'amountKobo');
+  return draft(
+    'beneficiary_payout',
+    input.idempotencyKey,
+    [
+      entry(destinationAccountCode(input.beneficiaryId), input.amountKobo),
+      entry(PROVIDER_BALANCE_ACCOUNT, -input.amountKobo),
+    ],
+    input.cycleId,
+  );
+}
+
+/** Wallet funds moved back to the salary account: provider debit, wallet credit. */
+export function postWalletToSalary(input: {
+  walletId: string;
+  amountKobo: number;
+  idempotencyKey: string;
+}): LedgerTransactionDraft {
+  assertPositiveKobo(input.amountKobo, 'amountKobo');
+  return draft('wallet_to_salary', input.idempotencyKey, [
+    entry(PROVIDER_BALANCE_ACCOUNT, input.amountKobo),
+    entry(walletAccountCode(input.walletId), -input.amountKobo),
+  ]);
 }
 
 /** Net signed balance of one account across a set of transactions. */

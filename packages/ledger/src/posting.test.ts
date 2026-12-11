@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 
 import {
   assertBalancedEntries,
@@ -9,7 +9,11 @@ import {
   postPayout,
   postPayoutRefund,
   postPayoutReversal,
+  postBeneficiaryPayout,
   postProviderFee,
+  postSalaryReceipt,
+  postWalletAllocation,
+  postWalletToSalary,
   PROVIDER_BALANCE_ACCOUNT,
   userBankAccountCode,
 } from './index';
@@ -174,5 +178,70 @@ describe('cycle clearing', () => {
       ],
     };
     expect(() => assertCycleCleared([...clearedCycle(), broken])).toThrow(/unbalanced/i);
+  });
+});
+
+describe('v2 wallet and salary postings', () => {
+  it('posts a salary receipt as provider debit / income credit', () => {
+    const transaction = postSalaryReceipt({ amountKobo: 60_000_000, idempotencyKey: 'salary-1' });
+    expect(transaction.kind).toBe('salary_receipt');
+    expect(transaction.entries).toEqual([
+      { accountCode: 'provider:balance', amountKobo: 60_000_000 },
+      { accountCode: 'income:salary', amountKobo: -60_000_000 },
+    ]);
+  });
+
+  it('posts a wallet allocation as wallet debit / provider credit', () => {
+    const transaction = postWalletAllocation({
+      walletId: 'wallet-1',
+      amountKobo: 20_000_000,
+      idempotencyKey: 'wallet-1',
+      cycleId: 'cycle-1',
+    });
+    expect(transaction.kind).toBe('wallet_allocation');
+    expect(transaction.entries).toEqual([
+      { accountCode: 'ext:wallet:wallet-1', amountKobo: 20_000_000 },
+      { accountCode: 'provider:balance', amountKobo: -20_000_000 },
+    ]);
+    expect(transaction.cycleId).toBe('cycle-1');
+  });
+
+  it('posts a beneficiary payout as destination debit / provider credit', () => {
+    const transaction = postBeneficiaryPayout({
+      beneficiaryId: 'ben-1',
+      amountKobo: 10_000_000,
+      idempotencyKey: 'ben-1',
+    });
+    expect(transaction.kind).toBe('beneficiary_payout');
+    expect(transaction.entries).toEqual([
+      { accountCode: 'ext:dest:ben-1', amountKobo: 10_000_000 },
+      { accountCode: 'provider:balance', amountKobo: -10_000_000 },
+    ]);
+  });
+
+  it('posts a wallet-to-salary movement as provider debit / wallet credit', () => {
+    const transaction = postWalletToSalary({
+      walletId: 'wallet-1',
+      amountKobo: 5_000_000,
+      idempotencyKey: 'move-1',
+    });
+    expect(transaction.kind).toBe('wallet_to_salary');
+    expect(transaction.entries).toEqual([
+      { accountCode: 'provider:balance', amountKobo: 5_000_000 },
+      { accountCode: 'ext:wallet:wallet-1', amountKobo: -5_000_000 },
+    ]);
+  });
+
+  it('rejects non-positive amounts for the new postings', () => {
+    expect(() => postSalaryReceipt({ amountKobo: 0, idempotencyKey: 'k' })).toThrow(LedgerError);
+    expect(() =>
+      postWalletAllocation({ walletId: 'w', amountKobo: -1, idempotencyKey: 'k' }),
+    ).toThrow(LedgerError);
+    expect(() =>
+      postBeneficiaryPayout({ beneficiaryId: 'b', amountKobo: 0, idempotencyKey: 'k' }),
+    ).toThrow(LedgerError);
+    expect(() =>
+      postWalletToSalary({ walletId: 'w', amountKobo: -5, idempotencyKey: 'k' }),
+    ).toThrow(LedgerError);
   });
 });

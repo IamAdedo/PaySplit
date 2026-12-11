@@ -60,7 +60,7 @@ export async function resetDatabase(
   fakeProvider: FastifyInstance,
 ): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "users", "provider_events", "idempotency_keys", "admin_users", "audit_log", "system_settings" CASCADE',
+    'TRUNCATE TABLE "users", "provider_events", "idempotency_keys", "admin_users", "audit_log", "system_settings", "ledger_entries", "ledger_transactions", "ledger_accounts" CASCADE',
   );
   await fakeProvider.inject({ method: 'POST', url: '/__admin/reset' });
 }
