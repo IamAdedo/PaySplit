@@ -18,8 +18,9 @@ export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgresql://paysplit:paysplit@localhost:5432/paysplit_test';
 
 export const CREDENTIALS = {
+  firstName: 'Sola',
+  lastName: 'Adeyemi',
   email: 'sola@example.test',
-  phone: '+2348012345678',
   password: 'correct-horse-battery',
 };
 
@@ -144,7 +145,7 @@ async function stepUpTokenFor(fastify: FastifyInstance, accessToken: string): Pr
 
 export async function signup(
   fastify: FastifyInstance,
-  overrides: Partial<typeof CREDENTIALS> = {},
+  overrides: Partial<Pick<typeof CREDENTIALS, 'email' | 'firstName' | 'lastName'>> = {},
 ): Promise<{ status: number; userId?: string; payload: typeof CREDENTIALS }> {
   const payload = { ...CREDENTIALS, ...overrides };
   const response = await api<{ data: { userId: string } }>(
@@ -156,15 +157,42 @@ export async function signup(
   return { status: response.status, userId: response.body?.data?.userId, payload };
 }
 
+/** Verifies the signup OTP and returns the short-lived setup token. */
+export async function verifyEmail(
+  fastify: FastifyInstance,
+  email = CREDENTIALS.email,
+): Promise<string> {
+  const response = await api<{ data: { setupToken: string } }>(
+    fastify,
+    'POST',
+    '/auth/verify-otp',
+    { email, code: OTP },
+  );
+  return response.body.data.setupToken;
+}
+
+/** Exchanges a setup token for a real session, completing account creation. */
+export async function setPassword(
+  fastify: FastifyInstance,
+  setupToken: string,
+  password = CREDENTIALS.password,
+): Promise<Tokens> {
+  const response = await api<{ data: { tokens: Tokens } }>(
+    fastify,
+    'POST',
+    '/auth/set-password',
+    { password },
+    setupToken,
+  );
+  return response.body.data.tokens;
+}
+
+/** Verifies the email and sets the password in one step, returning the session. */
 export async function verifyOtp(
   fastify: FastifyInstance,
   email = CREDENTIALS.email,
 ): Promise<Tokens> {
-  const response = await api<{ data: { tokens: Tokens } }>(fastify, 'POST', '/auth/verify-otp', {
-    email,
-    code: OTP,
-  });
-  return response.body.data.tokens;
+  return setPassword(fastify, await verifyEmail(fastify, email));
 }
 
 export async function onboard(fastify: FastifyInstance): Promise<Tokens> {

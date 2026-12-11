@@ -61,6 +61,18 @@
         "tags": ["Auth"]
       }
     },
+    "/v1/auth/set-password": {
+      "post": {
+        "operationId": "AuthController_setPassword",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
     "/v1/auth/login": {
       "post": {
         "operationId": "AuthController_login",
@@ -693,6 +705,18 @@
         "tags": ["Wallets"]
       }
     },
+    "/v1/wallets/{id}/move-to-salary": {
+      "post": {
+        "operationId": "WalletsController_moveToSalary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Wallets"]
+      }
+    },
     "/v1/beneficiaries": {
       "post": {
         "operationId": "BeneficiariesController_create",
@@ -895,6 +919,28 @@
           }
         },
         "tags": ["Transactions"]
+      }
+    },
+    "/v1/settings": {
+      "get": {
+        "operationId": "SettingsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Settings"]
+      },
+      "patch": {
+        "operationId": "SettingsController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Settings"]
       }
     },
     "/v1/webhooks/paystack": {

@@ -9,7 +9,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { User } from '@prisma/client';
-import type { LoginInput, ResetPasswordInput, SignupInput, VerifyOtpInput } from '@paysplit/shared';
+import type {
+  LoginInput,
+  ResetPasswordInput,
+  SetPasswordInput,
+  SignupInput,
+  VerifyOtpInput,
+} from '@paysplit/shared';
 
 import { PrismaService } from '../../prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -27,7 +33,9 @@ export const LOGIN_LOCK_MS = 15 * 60 * 1000;
 export type PublicUser = {
   id: string;
   email: string;
-  phone: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string | null;
   status: string;
   kycStatus: string;
   legalName: string | null;
@@ -39,6 +47,8 @@ export function toPublicUser(user: User): PublicUser {
   return {
     id: user.id,
     email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
     phone: user.phone,
     status: user.status,
     kycStatus: user.kycStatus,
@@ -58,23 +68,19 @@ export class AuthService {
   ) {}
 
   async signup(input: SignupInput): Promise<{ userId: string; otpExpiresAt: Date }> {
-    const existing = await this.prisma.user.findFirst({
-      where: { OR: [{ email: input.email }, { phone: input.phone }] },
+    const existing = await this.prisma.user.findUnique({
+      where: { email: input.email },
       select: { id: true },
     });
     if (existing) {
-      throw new ConflictException('email or phone already registered');
-    }
-    if (await this.breached.isBreached(input.password)) {
-      throw new BadRequestException('password has appeared in a breach, choose another');
+      throw new ConflictException('email already registered');
     }
 
-    const passwordHash = await this.passwords.hash(input.password);
     const user = await this.prisma.user.create({
       data: {
         email: input.email,
-        phone: input.phone,
-        passwordHash,
+        firstName: input.firstName,
+        lastName: input.lastName,
         status: 'pending_verification',
         kycStatus: 'unverified',
       },
@@ -84,7 +90,7 @@ export class AuthService {
     await this.notifications.notify({
       userId: user.id,
       template: 'otp_signup',
-      channels: ['email', 'sms'],
+      channels: ['email'],
       data: { code },
     });
     return { userId: user.id, otpExpiresAt: expiresAt };
@@ -99,21 +105,41 @@ export class AuthService {
     await this.notifications.notify({
       userId: user.id,
       template: 'otp_signup',
-      channels: ['email', 'sms'],
+      channels: ['email'],
       data: { code },
     });
     return { expiresAt };
   }
 
-  async verifyOtp(input: VerifyOtpInput): Promise<AuthResult> {
+  /** Verifies the signup OTP and returns a short-lived token for setting the password. */
+  async verifyOtp(
+    input: VerifyOtpInput,
+  ): Promise<{ setupToken: string; expiresInSeconds: number }> {
     const user = await this.prisma.user.findUnique({ where: { email: input.email } });
     if (!user) {
       throw new BadRequestException('no account for this email');
     }
     await this.otp.verify(user.id, 'signup', input.code);
+    return this.tokens.issueSetupToken(user);
+  }
+
+  /** Completes account creation: sets the password and activates the account. */
+  async setPassword(setupToken: string, input: SetPasswordInput): Promise<AuthResult> {
+    const userId = await this.tokens.verifySetupToken(setupToken);
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('invalid setup token');
+    }
+    if (user.status === 'active') {
+      throw new BadRequestException('account setup is already complete');
+    }
+    if (await this.breached.isBreached(input.password)) {
+      throw new BadRequestException('password has appeared in a breach, choose another');
+    }
+    const passwordHash = await this.passwords.hash(input.password);
     const updated = await this.prisma.user.update({
       where: { id: user.id },
-      data: { status: 'active' },
+      data: { passwordHash, status: 'active' },
     });
     return { user: toPublicUser(updated), tokens: await this.tokens.issue(updated) };
   }
@@ -127,6 +153,10 @@ export class AuthService {
       throw new HttpException('account locked, try again later', HttpStatus.LOCKED);
     }
 
+    if (!user.passwordHash) {
+      // Signup completes only after the password is set; never reveal that the account exists.
+      throw new UnauthorizedException('invalid credentials');
+    }
     const valid = await this.passwords.verify(user.passwordHash, input.password);
     if (!valid) {
       const attempts = user.failedLoginAttempts + 1;

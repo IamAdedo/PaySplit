@@ -7,6 +7,7 @@ import {
   refreshTokenSchema,
   resendOtpSchema,
   resetPasswordSchema,
+  setPasswordSchema,
   signupSchema,
   stepUpVerifySchema,
   verifyOtpSchema,
@@ -14,9 +15,9 @@ import {
 
 describe('auth schemas', () => {
   const validSignup = {
+    firstName: 'Sola',
+    lastName: 'Adeyemi',
     email: 'user@example.test',
-    phone: '+2348012345678',
-    password: 'correct-horse-battery',
   };
 
   it('accepts a valid signup payload', () => {
@@ -25,8 +26,14 @@ describe('auth schemas', () => {
 
   it('rejects invalid signup payloads', () => {
     expect(signupSchema.safeParse({ ...validSignup, email: 'not-an-email' }).success).toBe(false);
-    expect(signupSchema.safeParse({ ...validSignup, phone: 'abc' }).success).toBe(false);
-    expect(signupSchema.safeParse({ ...validSignup, password: 'short' }).success).toBe(false);
+    expect(signupSchema.safeParse({ ...validSignup, firstName: '  ' }).success).toBe(false);
+    expect(signupSchema.safeParse({ ...validSignup, lastName: '' }).success).toBe(false);
+    expect(signupSchema.safeParse({ email: validSignup.email }).success).toBe(false);
+  });
+
+  it('validates the set-password payload', () => {
+    expect(setPasswordSchema.safeParse({ password: 'correct-horse-battery' }).success).toBe(true);
+    expect(setPasswordSchema.safeParse({ password: 'short' }).success).toBe(false);
   });
 
   it('enforces the password length policy', () => {

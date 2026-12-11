@@ -38,6 +38,9 @@ export async function dispatchPendingNotifications(
         data,
       );
       if (notification.channel === 'sms') {
+        if (!user.phone) {
+          throw new Error('no phone number on file');
+        }
         await deps.sms.send({ to: user.phone, message: rendered.body });
       } else {
         await deps.email.send({

@@ -7,7 +7,9 @@ import {
   destroyTestContext,
   OTP,
   resetTestState,
+  setPassword,
   signup as signupUser,
+  verifyEmail,
   verifyOtp,
 } from './test-app';
 import type { TestContext, Tokens } from './test-app';
@@ -55,13 +57,16 @@ beforeEach(async () => {
 });
 
 describe('signup (A1)', () => {
-  it('creates a pending user with an argon2id hash and a 10-minute OTP', async () => {
+  it('creates a pending user with their name and a 10-minute OTP', async () => {
     const { status, userId } = await signup();
     expect(status).toBe(201);
 
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId! } });
     expect(user.status).toBe('pending_verification');
-    expect(user.passwordHash.startsWith('$argon2id$')).toBe(true);
+    expect(user.firstName).toBe(CREDENTIALS.firstName);
+    expect(user.lastName).toBe(CREDENTIALS.lastName);
+    expect(user.phone).toBeNull();
+    expect(user.passwordHash).toBeNull();
 
     const otp = await prisma.otpCode.findFirstOrThrow({ where: { userId: user.id } });
     const ttlMs = otp.expiresAt.getTime() - otp.createdAt.getTime();
@@ -69,19 +74,25 @@ describe('signup (A1)', () => {
     expect(ttlMs).toBeLessThanOrEqual(10 * 60 * 1000);
   });
 
-  it('rejects a duplicate email or phone', async () => {
+  it('rejects a duplicate email', async () => {
     await signup();
     expect((await signup()).status).toBe(409);
-    expect((await signup({ email: 'other@example.test' })).status).toBe(409);
   });
 
   it('rejects invalid payloads', async () => {
     expect((await signup({ email: 'not-an-email' })).status).toBe(400);
-    expect((await signup({ password: 'short' })).status).toBe(400);
+    expect((await signup({ firstName: ' ' })).status).toBe(400);
   });
 
-  it('rejects breached passwords (S1)', async () => {
-    const response = await signup({ password: 'password123' });
+  it('rejects breached passwords when the password is set (S1)', async () => {
+    await signup();
+    const setupToken = await verifyEmail(context.fastify);
+    const response = await api(
+      'POST',
+      '/auth/set-password',
+      { password: 'password123' },
+      setupToken,
+    );
     expect(response.status).toBe(400);
   });
 
@@ -105,7 +116,7 @@ describe('signup (A1)', () => {
     expect(echoed.json()).toEqual({ status: 'ready' });
   });
 
-  it('delivers the signup OTP to email and SMS through the notification adapters', async () => {
+  it('delivers the signup OTP to email through the notification adapter', async () => {
     await signup();
 
     const response = await context.fakeProvider.inject({
@@ -113,26 +124,26 @@ describe('signup (A1)', () => {
       url: '/__admin/messages',
     });
     const messages = (response.json() as { data: Array<{ channel: string; body: string }> }).data;
-    expect(messages.map((message) => message.channel).sort()).toEqual(['email', 'sms']);
+    expect(messages.map((message) => message.channel)).toEqual(['email']);
     for (const message of messages) {
       expect(message.body).toContain(OTP);
     }
 
     const rows = await prisma.notification.findMany();
-    expect(rows.map((row) => row.status)).toEqual(['sent', 'sent']);
+    expect(rows.map((row) => row.status)).toEqual(['sent']);
   });
 
   it('never blocks signup when notification delivery fails (G1)', async () => {
     await context.fakeProvider.inject({
       method: 'POST',
       url: '/__admin/scenario',
-      payload: { email: 'failed', sms: 'failed' },
+      payload: { email: 'failed' },
     });
     const response = await signup();
     expect(response.status).toBe(201);
 
     const rows = await prisma.notification.findMany();
-    expect(rows.map((row) => row.status)).toEqual(['failed', 'failed']);
+    expect(rows.map((row) => row.status)).toEqual(['failed']);
   });
 });
 
@@ -172,20 +183,15 @@ describe('OTP verification (A1)', () => {
     expect(response.status).toBe(400);
   });
 
-  it('activates the user and returns tokens', async () => {
+  it('returns a setup token without activating the user', async () => {
     await signup();
-    const tokens = await verify();
-    expect(tokens.accessToken).toBeTruthy();
-    expect(tokens.refreshToken).toBeTruthy();
+    const setupToken = await verifyEmail(context.fastify);
+    expect(setupToken).toBeTruthy();
 
     const user = await prisma.user.findUniqueOrThrow({
       where: { email: CREDENTIALS.email },
     });
-    expect(user.status).toBe('active');
-
-    const me = await api<{ data: { email: string } }>('GET', '/me', undefined, tokens.accessToken);
-    expect(me.status).toBe(200);
-    expect(me.body.data.email).toBe(CREDENTIALS.email);
+    expect(user.status).toBe('pending_verification');
   });
 
   it('rate limits resends', async () => {
@@ -202,9 +208,82 @@ describe('OTP verification (A1)', () => {
   });
 });
 
-describe('login (A2, S3)', () => {
-  it('rejects unverified accounts', async () => {
+describe('set password (A1)', () => {
+  it('rejects a missing or invalid setup token', async () => {
+    expect(
+      (await api('POST', '/auth/set-password', { password: CREDENTIALS.password })).status,
+    ).toBe(401);
+    expect(
+      (await api('POST', '/auth/set-password', { password: CREDENTIALS.password }, 'garbage'))
+        .status,
+    ).toBe(401);
+  });
+
+  it('does not accept an access token as a setup token', async () => {
+    const tokens = await onboard();
+    const response = await api(
+      'POST',
+      '/auth/set-password',
+      { password: 'another-horse-battery' },
+      tokens.accessToken,
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it('sets the argon2id hash, activates the user and returns tokens', async () => {
     await signup();
+    const setupToken = await verifyEmail(context.fastify);
+    const tokens = await setPassword(context.fastify, setupToken);
+    expect(tokens.accessToken).toBeTruthy();
+    expect(tokens.refreshToken).toBeTruthy();
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email: CREDENTIALS.email },
+    });
+    expect(user.status).toBe('active');
+    expect(user.passwordHash?.startsWith('$argon2id$')).toBe(true);
+
+    const me = await api<{ data: { email: string; firstName: string } }>(
+      'GET',
+      '/me',
+      undefined,
+      tokens.accessToken,
+    );
+    expect(me.status).toBe(200);
+    expect(me.body.data.email).toBe(CREDENTIALS.email);
+    expect(me.body.data.firstName).toBe(CREDENTIALS.firstName);
+  });
+
+  it('cannot be reused once the account is active', async () => {
+    await signup();
+    const setupToken = await verifyEmail(context.fastify);
+    await setPassword(context.fastify, setupToken);
+    const reuse = await api(
+      'POST',
+      '/auth/set-password',
+      { password: 'another-horse-battery' },
+      setupToken,
+    );
+    expect(reuse.status).toBe(400);
+  });
+});
+
+describe('login (A2, S3)', () => {
+  it('rejects accounts that have not completed setup', async () => {
+    await signup();
+    const response = await api('POST', '/auth/login', {
+      email: CREDENTIALS.email,
+      password: CREDENTIALS.password,
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects a non-active account that has a password', async () => {
+    await onboard();
+    await prisma.user.update({
+      where: { email: CREDENTIALS.email },
+      data: { status: 'suspended' },
+    });
     const response = await api('POST', '/auth/login', {
       email: CREDENTIALS.email,
       password: CREDENTIALS.password,

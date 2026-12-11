@@ -8,6 +8,8 @@ import { PrismaService } from '../../prisma.service';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const STEP_UP_TTL_SECONDS = 5 * 60;
+/** How long the email-verified setup token may be exchanged for a password. */
+export const SETUP_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Session lifetime when the user does not choose "remember for 30 days". */
 export const SESSION_REFRESH_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -75,6 +77,31 @@ export class TokenService {
     });
     if (record) {
       await this.revokeFamily(record.familyId);
+    }
+  }
+
+  /** Short-lived token proving the signup email was verified, used once to set the password. */
+  async issueSetupToken(user: Pick<User, 'id'>): Promise<{
+    setupToken: string;
+    expiresInSeconds: number;
+  }> {
+    const setupToken = await this.jwt.signAsync(
+      { sub: user.id, purpose: 'setup' },
+      { expiresIn: SETUP_TOKEN_TTL_SECONDS },
+    );
+    return { setupToken, expiresInSeconds: SETUP_TOKEN_TTL_SECONDS };
+  }
+
+  /** Returns the user id encoded in a valid setup token; rejects anything else. */
+  async verifySetupToken(token: string): Promise<string> {
+    try {
+      const payload = await this.jwt.verifyAsync<{ sub?: string; purpose?: string }>(token);
+      if (payload.purpose !== 'setup' || !payload.sub) {
+        throw new UnauthorizedException('invalid setup token');
+      }
+      return payload.sub;
+    } catch {
+      throw new UnauthorizedException('invalid setup token');
     }
   }
 

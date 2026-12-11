@@ -1,10 +1,20 @@
-import { Body, Controller, HttpCode, HttpStatus, Inject, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import {
   forgotPasswordSchema,
   loginSchema,
   refreshTokenSchema,
   resendOtpSchema,
   resetPasswordSchema,
+  setPasswordSchema,
   signupSchema,
   stepUpVerifySchema,
   verifyOtpSchema,
@@ -15,6 +25,7 @@ import type {
   RefreshTokenInput,
   ResendOtpInput,
   ResetPasswordInput,
+  SetPasswordInput,
   SignupInput,
   StepUpVerifyInput,
   VerifyOtpInput,
@@ -48,6 +59,16 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async verifyOtp(@Body(new ZodValidationPipe(verifyOtpSchema)) body: VerifyOtpInput) {
     return { data: await this.auth.verifyOtp(body) };
+  }
+
+  @Post('set-password')
+  @HttpCode(HttpStatus.OK)
+  async setPassword(
+    @Headers('authorization') authorization: string | undefined,
+    @Body(new ZodValidationPipe(setPasswordSchema)) body: SetPasswordInput,
+  ) {
+    const setupToken = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
+    return { data: await this.auth.setPassword(setupToken, body) };
   }
 
   @Post('login')

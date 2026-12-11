@@ -36,6 +36,10 @@ export class NotificationsService {
     }
 
     for (const channel of channels) {
+      // Phone is collected during profile setup, so SMS is skipped until it exists.
+      if (channel === 'sms' && !user.phone) {
+        continue;
+      }
       const notification = await this.prisma.notification.create({
         data: {
           userId: user.id,
@@ -49,7 +53,7 @@ export class NotificationsService {
       try {
         const rendered = renderNotification(input.template, channel, data);
         const result =
-          channel === 'sms'
+          channel === 'sms' && user.phone
             ? await this.sms.send({ to: user.phone, message: rendered.body })
             : await this.email.send({
                 to: user.email,

@@ -219,7 +219,7 @@ describe('wallets', () => {
 
     const otherTokens = await (async () => {
       const { signup, verifyOtp } = await import('./test-app');
-      await signup(context.fastify, { email: 'other@example.test', phone: '+2348099999999' });
+      await signup(context.fastify, { email: 'other@example.test' });
       return verifyOtp(context.fastify, 'other@example.test');
     })();
 
@@ -286,7 +286,7 @@ describe('beneficiaries', () => {
 
     const otherTokens = await (async () => {
       const { signup, verifyOtp } = await import('./test-app');
-      await signup(context.fastify, { email: 'other@example.test', phone: '+2348099999999' });
+      await signup(context.fastify, { email: 'other@example.test' });
       return verifyOtp(context.fastify, 'other@example.test');
     })();
     expect(
@@ -429,7 +429,7 @@ describe('split rules', () => {
 
     const otherTokens = await (async () => {
       const { signup, verifyOtp } = await import('./test-app');
-      await signup(context.fastify, { email: 'other@example.test', phone: '+2348099999999' });
+      await signup(context.fastify, { email: 'other@example.test' });
       return verifyOtp(context.fastify, 'other@example.test');
     })();
 

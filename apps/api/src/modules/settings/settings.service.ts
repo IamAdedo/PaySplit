@@ -8,7 +8,7 @@ export type SettingsView = {
   profile: {
     id: string;
     email: string;
-    phone: string;
+    phone: string | null;
     legalName: string | null;
     kycStatus: string;
   };
@@ -48,7 +48,7 @@ export class SettingsService {
     userId: string,
     input: SettingsUpdateInput,
   ): Promise<{
-    phone: string;
+    phone: string | null;
     expectedSalaryDay: number | null;
     notifications: Prisma.JsonValue;
   }> {

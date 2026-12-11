@@ -95,6 +95,15 @@ describe('notification dispatcher (G1)', () => {
     expect(messages[0]?.channel).toBe('sms');
   });
 
+  it('fails SMS notifications when the user has no phone on file', async () => {
+    const user = await createUser();
+    await prisma.user.update({ where: { id: user.id }, data: { phone: null } });
+    await queueNotification(user.id, { channel: 'sms' });
+
+    expect(await dispatchPendingNotifications(deps)).toEqual({ sent: 0, failed: 1 });
+    expect((await prisma.notification.findFirstOrThrow()).status).toBe('failed');
+  });
+
   it('records delivery failures without throwing', async () => {
     await setScenario(fakeProvider, { email: 'failed' });
     const user = await createUser();

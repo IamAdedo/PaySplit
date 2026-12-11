@@ -162,7 +162,7 @@ describe('income events (F3)', () => {
   it('enforces ownership and authentication', async () => {
     const { eventId } = await seedIncomeEvent();
 
-    await signup(context.fastify, { email: 'other@example.test', phone: '+2348099999999' });
+    await signup(context.fastify, { email: 'other@example.test' });
     const otherTokens = await verifyOtp(context.fastify, 'other@example.test');
     expect(
       (

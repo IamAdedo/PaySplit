@@ -194,7 +194,7 @@ describe('transactions (PRD v2 FR-22, FR-23)', () => {
 
     const otherTokens = await (async () => {
       const { signup, verifyOtp } = await import('./test-app');
-      await signup(context.fastify, { email: 'other@example.test', phone: '+2348099999999' });
+      await signup(context.fastify, { email: 'other@example.test' });
       return verifyOtp(context.fastify, 'other@example.test');
     })();
     expect(

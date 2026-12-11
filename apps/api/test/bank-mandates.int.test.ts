@@ -120,7 +120,7 @@ describe('bank linking (B1)', () => {
     const firstLink = await linkBank(ownerTokens);
 
     const otherTokens = await (async () => {
-      await signup(context.fastify, { email: 'other@example.test', phone: '+2348099999999' });
+      await signup(context.fastify, { email: 'other@example.test' });
       return verifyOtp(context.fastify, 'other@example.test');
     })();
 

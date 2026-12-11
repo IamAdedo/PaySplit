@@ -10,9 +10,22 @@ export const emailSchema = z.email('invalid email');
 
 export const phoneSchema = z.string().regex(/^\+?[0-9]{7,15}$/, 'invalid phone number');
 
+/** A human name part: trimmed, non-empty, bounded. */
+export const personNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'name is required')
+  .max(100, 'name is too long');
+
+/** Signup collects the person's name and email; the password is set after email verification. */
 export const signupSchema = z.object({
+  firstName: personNameSchema,
+  lastName: personNameSchema,
   email: emailSchema,
-  phone: phoneSchema,
+});
+
+/** Exchanged with the setup token issued after email verification. */
+export const setPasswordSchema = z.object({
   password: passwordSchema,
 });
 
@@ -55,6 +68,7 @@ export const refreshTokenSchema = z.object({
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;
+export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 export type ResendOtpInput = z.infer<typeof resendOtpSchema>;
