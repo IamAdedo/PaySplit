@@ -16,3 +16,4 @@ export * from './redaction';
 export * from './split';
 export * from './state-machine';
 export * from './totp';
+export * from './wallets';

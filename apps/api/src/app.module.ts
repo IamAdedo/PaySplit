@@ -5,6 +5,7 @@ import { HealthController } from './health.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { BankingModule } from './modules/banking/banking.module';
+import { BeneficiariesModule } from './modules/beneficiaries/beneficiaries.module';
 import { CyclesModule } from './modules/cycles/cycles.module';
 import { DestinationsModule } from './modules/destinations/destinations.module';
 import { IncomeModule } from './modules/income/income.module';
@@ -15,6 +16,8 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { PlansModule } from './modules/plans/plans.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { SalaryModule } from './modules/salary/salary.module';
+import { SplitRulesModule } from './modules/split-rules/split-rules.module';
+import { WalletsModule } from './modules/wallets/wallets.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { PrismaModule } from './prisma.module';
 
@@ -35,6 +38,9 @@ import { PrismaModule } from './prisma.module';
     AdminModule,
     IncomeModule,
     SalaryModule,
+    WalletsModule,
+    BeneficiariesModule,
+    SplitRulesModule,
     WebhooksModule,
   ],
   controllers: [HealthController],
