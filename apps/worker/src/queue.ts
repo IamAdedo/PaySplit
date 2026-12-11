@@ -7,6 +7,7 @@ import { reconcileDaily } from './reconciliation';
 import { executeCycle } from './executor';
 import { dispatchPendingNotifications } from './notification-dispatcher';
 import { processPendingSalaryPayins } from './payin-processor';
+import { processPendingManualSplits } from './split-executor';
 
 export const CYCLE_QUEUE = 'cycles';
 
@@ -50,6 +51,11 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
     { name: 'dispatch-notifications' },
   );
   await queue.upsertJobScheduler('process-payins', { every: 60_000 }, { name: 'process-payins' });
+  await queue.upsertJobScheduler(
+    'process-manual-splits',
+    { every: 15_000 },
+    { name: 'process-manual-splits' },
+  );
 
   const worker = new Worker(
     CYCLE_QUEUE,
@@ -67,6 +73,8 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
           return dispatchPendingNotifications(deps);
         case 'process-payins':
           return processPendingSalaryPayins(deps);
+        case 'process-manual-splits':
+          return processPendingManualSplits(deps);
         case 'execute-cycle': {
           const data = job.data as { cycleId: string };
           return executeCycle(deps, data.cycleId);

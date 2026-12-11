@@ -35,8 +35,44 @@ export async function executeSplit(
     }
   }
 
+  const availableKobo = input.availableKobo ?? input.salaryKobo;
+  const execution = await deps.prisma.splitExecution.create({
+    data: {
+      userId: input.userId,
+      cycleId: input.cycleId ?? null,
+      trigger: input.trigger,
+      salaryKobo: BigInt(input.salaryKobo),
+      availableKobo: BigInt(availableKobo),
+      totalAllocatedKobo: 0n,
+      remainderKobo: BigInt(input.salaryKobo),
+      status: 'pending',
+    },
+  });
+
+  const status = await runSplitOnExecution(deps, execution.id, input.salaryKobo, availableKobo);
+  return { executionId: execution.id, status, duplicate: false };
+}
+
+/**
+ * Fills and disburses one pending split execution. Idempotent: a non-pending
+ * execution is returned as-is, and the conditional status claim means only
+ * one caller can process a request.
+ */
+export async function runSplitOnExecution(
+  deps: WorkerDeps,
+  executionId: string,
+  salaryKobo: number,
+  availableKobo: number,
+): Promise<string> {
+  const execution = await deps.prisma.splitExecution.findUniqueOrThrow({
+    where: { id: executionId },
+  });
+  if (execution.status !== 'pending') {
+    return execution.status;
+  }
+
   const rules = await deps.prisma.splitRule.findMany({
-    where: { userId: input.userId, status: 'active' },
+    where: { userId: execution.userId, status: 'active' },
     orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
   });
   const ruleDestinations = new Map(
@@ -44,8 +80,8 @@ export async function executeSplit(
   );
 
   const allocation = allocateSplit({
-    salaryKobo: input.salaryKobo,
-    ...(input.availableKobo === undefined ? {} : { availableKobo: input.availableKobo }),
+    salaryKobo,
+    availableKobo,
     rules: rules.map((rule) => ({
       id: rule.id,
       destinationId: rule.walletId ?? rule.beneficiaryId ?? '',
@@ -57,34 +93,40 @@ export async function executeSplit(
     })),
   });
 
-  const execution = await deps.prisma.splitExecution.create({
+  const claimed = await deps.prisma.splitExecution.updateMany({
+    where: { id: executionId, status: 'pending' },
     data: {
-      userId: input.userId,
-      cycleId: input.cycleId ?? null,
-      trigger: input.trigger,
-      salaryKobo: BigInt(input.salaryKobo),
-      availableKobo: BigInt(input.availableKobo ?? input.salaryKobo),
+      salaryKobo: BigInt(salaryKobo),
+      availableKobo: BigInt(availableKobo),
       totalAllocatedKobo: BigInt(allocation.totalAllocatedKobo),
       remainderKobo: BigInt(allocation.remainderKobo),
       status: allocation.status,
-      lines: {
-        create: allocation.lines.map((line) => ({
-          ruleId: line.ruleId,
-          walletId: ruleDestinations.get(line.ruleId)?.walletId ?? null,
-          beneficiaryId: ruleDestinations.get(line.ruleId)?.beneficiaryId ?? null,
-          requestedKobo: BigInt(line.requestedKobo),
-          allocatedKobo: BigInt(line.allocatedKobo),
-          availableKobo: BigInt(line.availableKobo),
-          status: line.status,
-        })),
-      },
     },
-    include: { lines: true },
+  });
+  if (claimed.count !== 1) {
+    const current = await deps.prisma.splitExecution.findUniqueOrThrow({
+      where: { id: executionId },
+    });
+    return current.status;
+  }
+
+  await deps.prisma.splitExecutionLine.createMany({
+    data: allocation.lines.map((line) => ({
+      executionId,
+      ruleId: line.ruleId,
+      walletId: ruleDestinations.get(line.ruleId)?.walletId ?? null,
+      beneficiaryId: ruleDestinations.get(line.ruleId)?.beneficiaryId ?? null,
+      requestedKobo: BigInt(line.requestedKobo),
+      allocatedKobo: BigInt(line.allocatedKobo),
+      availableKobo: BigInt(line.availableKobo),
+      status: line.status,
+    })),
   });
 
+  const lines = await deps.prisma.splitExecutionLine.findMany({ where: { executionId } });
   let executionStatus: string = allocation.status;
 
-  for (const line of execution.lines) {
+  for (const line of lines) {
     if (line.status !== 'success' || line.allocatedKobo === 0n) {
       continue;
     }
@@ -97,8 +139,8 @@ export async function executeSplit(
           postWalletAllocation({
             walletId,
             amountKobo: Number(line.allocatedKobo),
-            idempotencyKey: `split:${execution.id}:${line.id}`,
-            cycleId: input.cycleId,
+            idempotencyKey: `split:${executionId}:${line.id}`,
+            cycleId: execution.cycleId ?? undefined,
           }),
         );
       });
@@ -132,7 +174,7 @@ export async function executeSplit(
         recipientCode,
         amountKobo: Number(line.allocatedKobo),
         reference,
-        reason: `PaySplit split ${execution.id}`,
+        reason: `PaySplit split ${executionId}`,
       });
 
       if (transfer.status === 'success') {
@@ -142,8 +184,8 @@ export async function executeSplit(
             postBeneficiaryPayout({
               beneficiaryId: beneficiary.id,
               amountKobo: Number(line.allocatedKobo),
-              idempotencyKey: `split:${execution.id}:${line.id}`,
-              cycleId: input.cycleId,
+              idempotencyKey: `split:${executionId}:${line.id}`,
+              cycleId: execution.cycleId ?? undefined,
             }),
           );
         });
@@ -159,10 +201,58 @@ export async function executeSplit(
 
   if (executionStatus !== allocation.status) {
     await deps.prisma.splitExecution.update({
-      where: { id: execution.id },
+      where: { id: executionId },
       data: { status: executionStatus },
     });
   }
 
-  return { executionId: execution.id, status: executionStatus, duplicate: false };
+  return executionStatus;
+}
+
+/**
+ * Processes manual Run Now requests: allocates the unallocated salary funds
+ * (confirmed pay-ins minus earlier allocations) across the active rules.
+ */
+export async function processPendingManualSplits(deps: WorkerDeps): Promise<{ processed: number }> {
+  const pending = await deps.prisma.splitExecution.findMany({
+    where: { status: 'pending', trigger: 'manual' },
+    orderBy: { createdAt: 'asc' },
+    take: 10,
+  });
+
+  let processed = 0;
+  for (const request of pending) {
+    const available = await unallocatedSalaryKobo(deps, request.userId);
+    if (available <= 0) {
+      await deps.prisma.splitExecution.update({
+        where: { id: request.id },
+        data: { status: 'failed' },
+      });
+      continue;
+    }
+    await runSplitOnExecution(deps, request.id, available, available);
+    processed += 1;
+  }
+  return { processed };
+}
+
+/** Confirmed salary pay-ins minus what previous executions allocated. */
+export async function unallocatedSalaryKobo(deps: WorkerDeps, userId: string): Promise<number> {
+  const [received, allocated] = await Promise.all([
+    deps.prisma.adminSalaryPayin.aggregate({
+      where: { userId, status: 'confirmed' },
+      _sum: { amountKobo: true },
+    }),
+    deps.prisma.splitExecution.aggregate({
+      where: {
+        userId,
+        status: { in: ['successful', 'partially_completed'] },
+      },
+      _sum: { totalAllocatedKobo: true },
+    }),
+  ]);
+  return Math.max(
+    0,
+    Number(received._sum.amountKobo ?? 0n) - Number(allocated._sum.totalAllocatedKobo ?? 0n),
+  );
 }
