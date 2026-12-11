@@ -32,6 +32,8 @@ export async function onboard(page: Page, request: APIRequestContext): Promise<{
   await page.getByRole('button', { name: 'Verify code' }).click();
   await expect(page).toHaveURL(/\/onboarding/);
 
+  await page.getByRole('button', { name: 'Continue' }).click();
+
   await page.getByPlaceholder('BVN (11 digits)').fill('12345678901');
   await expect(page.getByPlaceholder('BVN (11 digits)')).toHaveValue('12345678901');
   await page.getByRole('button', { name: 'Verify identity' }).click();

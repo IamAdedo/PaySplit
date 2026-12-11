@@ -9,18 +9,19 @@ import { Input } from '@/components/ui/input';
 import { api, tokenStorage } from '@/lib/api';
 import type { AuthTokens } from '@/lib/api';
 
-type Step = 'identity' | 'bank' | 'mandate';
+type Step = 'profile' | 'identity' | 'bank' | 'mandate';
 
 const STEPS: Array<{ key: Step; label: string }> = [
-  { key: 'identity', label: '1. Identity' },
-  { key: 'bank', label: '2. Bank account' },
-  { key: 'mandate', label: '3. Mandate' },
+  { key: 'profile', label: '1. Profile' },
+  { key: 'identity', label: '2. Identity' },
+  { key: 'bank', label: '3. Bank account' },
+  { key: 'mandate', label: '4. Mandate' },
 ];
 
 export function OnboardingWizard() {
   const router = useRouter();
   const [tokens, setTokens] = useState<AuthTokens | null>(null);
-  const [step, setStep] = useState<Step>('identity');
+  const [step, setStep] = useState<Step>('profile');
 
   useEffect(() => {
     const stored = tokenStorage.get();
@@ -127,30 +128,89 @@ export function OnboardingWizard() {
         ))}
       </ol>
 
+      {step === 'profile' ? (
+        <section className="space-y-6">
+          <div className="space-y-1">
+            <h2 className="text-[28px] font-medium leading-normal text-[#171918]">
+              Profile Basics
+            </h2>
+            <p className="text-[18px] leading-[25px] text-[#475467]">
+              Select your operating region and default currency for salary processing.
+            </p>
+          </div>
+          <div className="space-y-4">
+            <div className="space-y-[6px]">
+              <label htmlFor="region" className="text-[14px] font-medium text-[#344054]">
+                Region
+              </label>
+              <select
+                id="region"
+                className="h-[60px] w-full rounded-[12px] border border-[#d0d5dd] bg-white px-[14px] text-[16px] text-[#171918]"
+                disabled
+              >
+                <option>Nigeria</option>
+              </select>
+            </div>
+            <div className="space-y-[6px]">
+              <label htmlFor="currency" className="text-[14px] font-medium text-[#344054]">
+                Default currency
+              </label>
+              <select
+                id="currency"
+                className="h-[60px] w-full rounded-[12px] border border-[#d0d5dd] bg-white px-[14px] text-[16px] text-[#171918]"
+                disabled
+              >
+                <option>NGN - Nigerian Naira</option>
+              </select>
+            </div>
+          </div>
+          <Button variant="brand" className="w-full" onClick={() => setStep('identity')}>
+            Continue
+          </Button>
+        </section>
+      ) : null}
+
       {step === 'identity' ? (
-        <section className="space-y-3">
-          <h2 className="text-lg font-medium">Verify your identity</h2>
-          <select
-            aria-label="Identifier type"
-            className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
-            value={identifierType}
-            onChange={(event) => setIdentifierType(event.target.value as 'bvn' | 'nin')}
-          >
-            <option value="bvn">BVN</option>
-            <option value="nin">NIN</option>
-          </select>
-          <Input
-            placeholder={identifierType === 'bvn' ? 'BVN (11 digits)' : 'NIN (11 digits)'}
-            value={identifier}
-            onChange={(event) => setIdentifier(event.target.value)}
-          />
+        <section className="space-y-6">
+          <div className="space-y-1">
+            <h2 className="text-[28px] font-medium leading-normal text-[#171918]">
+              Identity Verification
+            </h2>
+            <p className="text-[18px] leading-[25px] text-[#475467]">
+              Verify your identity with your BVN or NIN, then complete the liveness check.
+            </p>
+          </div>
+          <div className="space-y-4">
+            <select
+              aria-label="Identifier type"
+              className="h-[60px] w-full rounded-[12px] border border-[#d0d5dd] bg-white px-[14px] text-[16px]"
+              value={identifierType}
+              onChange={(event) => setIdentifierType(event.target.value as 'bvn' | 'nin')}
+            >
+              <option value="bvn">BVN</option>
+              <option value="nin">NIN</option>
+            </select>
+            <Input
+              className="h-[60px] rounded-[12px] border-[#d0d5dd] text-[16px]"
+              placeholder={identifierType === 'bvn' ? 'BVN (11 digits)' : 'NIN (11 digits)'}
+              value={identifier}
+              onChange={(event) => setIdentifier(event.target.value)}
+            />
+          </div>
           {identityMessage ? <p className="text-sm text-slate-600">{identityMessage}</p> : null}
           {livenessReference ? (
-            <Button onClick={() => completeLiveness.mutate()} disabled={completeLiveness.isPending}>
+            <Button
+              variant="brand"
+              className="w-full"
+              onClick={() => completeLiveness.mutate()}
+              disabled={completeLiveness.isPending}
+            >
               Complete liveness
             </Button>
           ) : (
             <Button
+              variant="brand"
+              className="w-full"
               onClick={() => verifyIdentity.mutate()}
               disabled={verifyIdentity.isPending || identifier.length !== 11}
             >
