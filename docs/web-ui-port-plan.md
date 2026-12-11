@@ -55,5 +55,5 @@ Ported screens must keep the reference (Figma) UX, so where our API differs we a
 
 - **Signup** (done): the reference collects first name, last name and email, then verifies email and sets a password. The API now matches: first/last name columns, signup without password/phone, email OTP, a setup token from `verify-otp`, `POST /auth/set-password` to activate the account, and phone collected during profile setup.
 - **Admin login**: the reference uses a separate admin sign-in page; our admin API already supports it.
-- **KYC**: both flows are BVN-or-NIN plus liveness; the reference uses the stepper layout already ported.
+- **KYC** (done, at `/kyc`): the reference's stepper layout is ported, but the product is Nigeria-only, so the international ID path and the selfie upload are intentionally omitted; the phone is saved through settings and liveness calls our provider check.
 - **Sessions**: the reference stores tokens client-side with an auth context; ours uses the same storage approach, so the context can be ported directly.
