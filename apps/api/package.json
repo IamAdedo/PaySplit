@@ -7,7 +7,6 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "prebuild": "pnpm -r --filter @paysplit/shared --filter @paysplit/providers --filter @paysplit/ledger build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
