@@ -1,14 +1,13 @@
-import { AppNav } from '@/components/app-nav';
+import { AppShell } from '@/components/app-shell';
 import { PlanBuilder } from '@/components/plan/plan-builder';
 
 export default function PlanPage() {
   return (
-    <main className="mx-auto max-w-5xl px-4 py-12">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Split plan</h1>
-        <AppNav />
+    <AppShell active="split-rules">
+      <div className="mx-auto max-w-5xl">
+        <h1 className="mb-6 text-2xl font-semibold">Split plan</h1>
+        <PlanBuilder />
       </div>
-      <PlanBuilder />
-    </main>
+    </AppShell>
   );
 }
