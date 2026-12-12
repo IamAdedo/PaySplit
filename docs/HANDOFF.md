@@ -181,15 +181,19 @@ Ported and committed (all from the reference):
 - **Admin login** at `/admin/login`: the reference admin sign-in design with
   our required authenticator-code (MFA) field; stores the admin token and
   opens the console.
+- **Money features**: wallets (`/wallet`, `/wallet/[id]`, form and move-funds
+  modals), beneficiaries (`/beneficiaries`, `/beneficiaries/[id]`, form modal),
+  the destinations page (`/destinations`) and the split-rule form modal.
+  Adapted to our API: client-side pagination, wallet/beneficiary activity
+  derived from transactions, categories from shared enums; wallet accents,
+  linked rules and next-split dates are derived where possible and otherwise
+  omitted (documented in the ported code).
 
 Still to port (queue):
 
-1. **Money features**: wallets (`WalletsTab`, `WalletCard`, `WalletFormModal`,
-   `MoveFundsModal`, `WalletDetailPage`), beneficiaries (`BeneficiariesTab`,
-   `BeneficiaryFormModal`, `BeneficiaryDetailPage`), split rules
-   (`SplitRulesTable`, `SplitRuleFormModal`, `AllocationSummary`), transactions
-   (`TransactionsTable`, `TransactionDetailsDrawer`, `ExportStatementButton`,
-   `receipt.ts`), destinations page.
+1. **Split rules & transactions**: `SplitRulesTable`, `AllocationSummary`,
+   transactions (`TransactionsTable`, `TransactionDetailsDrawer`,
+   `ExportStatementButton`, `receipt.ts`).
 2. **Profile & notifications**: `ProfilePage` sections, `NotificationsMenu`.
 3. **Admin console screens** (admin login is ported).
 4. **Mobile layouts** per the mobile frames (the shell already has a mobile
