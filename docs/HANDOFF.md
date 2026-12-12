@@ -172,23 +172,29 @@ Ported and committed (all from the reference):
   account resolution, bps for percentage rules, and simulate credit through
   `POST /cycles/run-now`. Added `api.splitRules`, `api.createSplitRule`,
   `api.salaryAccount`, `api.provisionSalaryAccount`.
+- **Dashboard** at `/dashboard`: `DashboardHero`, `SummaryCards`,
+  `CashFlowChart`, `SalaryPartitionCard`, `DashboardWalletsCard`,
+  `RecentActivityCard`, `NotificationStack`, `Onboarding`. Composed from the
+  existing endpoints (no dashboard API exists); notifications are derived from
+  recent transactions; the salary balance shows "—" because the API returns
+  none; the chart is hand-built SVG/CSS.
+- **Admin login** at `/admin/login`: the reference admin sign-in design with
+  our required authenticator-code (MFA) field; stores the admin token and
+  opens the console.
 
 Still to port (queue):
 
-1. **Dashboard**: `DashboardHero`, `SummaryCards`, `CashFlowChart`,
-   `SalaryPartitionCard`, `DashboardWalletsCard`, `RecentActivityCard`,
-   `NotificationStack`, `Onboarding`.
-2. **Money features**: wallets (`WalletsTab`, `WalletCard`, `WalletFormModal`,
+1. **Money features**: wallets (`WalletsTab`, `WalletCard`, `WalletFormModal`,
    `MoveFundsModal`, `WalletDetailPage`), beneficiaries (`BeneficiariesTab`,
    `BeneficiaryFormModal`, `BeneficiaryDetailPage`), split rules
    (`SplitRulesTable`, `SplitRuleFormModal`, `AllocationSummary`), transactions
    (`TransactionsTable`, `TransactionDetailsDrawer`, `ExportStatementButton`,
    `receipt.ts`), destinations page.
-3. **Profile & notifications**: `ProfilePage` sections, `NotificationsMenu`.
-4. **Admin pages**: `AdminLoginPage`, admin console screens.
-5. **Mobile layouts** per the mobile frames (the shell already has a mobile
+2. **Profile & notifications**: `ProfilePage` sections, `NotificationsMenu`.
+3. **Admin console screens** (admin login is ported).
+4. **Mobile layouts** per the mobile frames (the shell already has a mobile
    bottom nav).
-6. Retire the remaining superseded hand-built components and update the
+5. Retire the remaining superseded hand-built components and update the
    Playwright journeys to the new UI.
 
 ## 7. Operational gotchas (learned the hard way)
