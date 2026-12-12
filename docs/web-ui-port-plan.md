@@ -75,7 +75,10 @@ Profile & Settings, Analytics).
 
 ## Mobile layouts (Figma node 1:9)
 
-The mobile file is a full parallel design system with 9 sections and 80+ frames:
+The reference frontend itself has no separate mobile screens - it is responsive
+Tailwind only (five files use mobile-only classes, no mobile nav or mobile
+pages). So this phase is an enhancement beyond what the reference implements:
+the mobile file is a full parallel design system with 9 sections and 80+ frames:
 Onboarding Pages, Homepage, History, Wallet, Split Rules, Profile, Analytics,
 Profile KYC and Setup Checklist. Most ported screens already carry the
 reference's responsive Tailwind classes, so this phase is about comparing each
@@ -83,11 +86,10 @@ mobile frame against the ported screen and fixing layout differences - screen by
 screen, with the Figma MCP as the source of truth. It is tracked as its own phase
 rather than a single change.
 
-Progress: the Onboarding Pages (auth) section is adapted from the frame metadata
-(full-screen mobile pages, 16px gutters, 50px inputs/buttons, pinned footers,
-desktop preserved at `sm`+). Exact visual matching is pending: the Figma MCP hit
-the Starter plan's tool-call limit, so no `get_design_context` output was
-available for those frames. Revisit when the quota resets.
+Decision: the reference is the baseline. Since it implements only responsive
+behaviour, a metadata-derived mobile pass is not kept - it is reverted so no
+layout is guessed. The mobile frames are revisited only when the Figma MCP quota
+allows `get_design_context`, so each screen can be matched exactly.
 
 ## API flow mismatches to resolve
 
