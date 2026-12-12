@@ -206,10 +206,10 @@ export function KycPage() {
             />
 
             <section className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-5 sm:p-8">
-              {/* Top Step Controls (hidden on the approved result) */}
+              {/* Top Step Controls (hidden on the approved / in-review result) */}
               <div
                 className={
-                  approved
+                  approved || inReview
                     ? 'hidden'
                     : 'mb-6 flex items-center justify-between border-b border-surface-muted pb-4'
                 }

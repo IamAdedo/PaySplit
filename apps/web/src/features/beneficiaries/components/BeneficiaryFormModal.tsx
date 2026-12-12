@@ -188,7 +188,7 @@ export function BeneficiaryFormModal({
               {[beneficiary.bankName, beneficiary.maskedAccountNumber].filter(Boolean).join(' · ')}
             </p>
             <p className="mt-2 text-xs text-ink-muted">
-              Bank details can't be changed here. To pay a different account, add a new beneficiary.
+              Bank details can&apos;t be changed. To pay a different account, add a new beneficiary.
             </p>
           </div>
         ) : (

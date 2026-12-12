@@ -150,7 +150,7 @@ export function LandingPage() {
           id="contact"
           className="flex flex-col gap-3 border-t border-white/10 px-5 py-8 text-sm text-white/60 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12"
         >
-          <p>Ac {new Date().getFullYear()} PaySplit. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} PaySplit. All rights reserved.</p>
           {SUPPORT_EMAIL ? (
             <p>
               Questions? Contact us at{' '}

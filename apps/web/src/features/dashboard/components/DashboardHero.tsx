@@ -2,11 +2,21 @@
 
 import { useRouter } from 'next/navigation';
 
+import { ApiError } from '@/lib/api';
+
 import { greeting, heroDate } from '../dashboard-format';
 import { ExportIcon, PlusIcon } from '../dashboard-icons';
 import { NotificationStack, type NotificationSlide } from './NotificationStack';
 
 const MAX_SLIDES = 3;
+
+function exportErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status === 429) {
+    return 'You can export 5 statements a minute. Try again shortly.';
+  }
+  // Blob responses carry no readable message, so keep this generic.
+  return "Couldn't export your statement. Please try again.";
+}
 
 /** The reference reads these from /notifications; this API has no such controller. */
 export interface DashboardNotification {
@@ -23,6 +33,7 @@ interface DashboardHeroProps {
   onCreateWallet: () => void;
   onExport: () => void;
   exporting?: boolean;
+  exportError?: unknown;
 }
 
 export function DashboardHero({
@@ -32,6 +43,7 @@ export function DashboardHero({
   onCreateWallet,
   onExport,
   exporting = false,
+  exportError,
 }: DashboardHeroProps) {
   const router = useRouter();
   const [weekday, date] = heroDate();
@@ -49,7 +61,7 @@ export function DashboardHero({
       : [{ id: 'welcome', text: fallbackMessage }];
 
   return (
-    <section className="relative overflow-hidden bg-[#071322] text-white">
+    <section className="relative overflow-hidden bg-surface-dark text-white">
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-[radial-gradient(60%_90%_at_10%_100%,#0B2440_0%,transparent_70%),radial-gradient(50%_80%_at_55%_40%,#0A1C33_0%,transparent_70%),linear-gradient(180deg,#000_0%,#071322_100%)]"
@@ -73,15 +85,22 @@ export function DashboardHero({
         </div>
 
         <div className="order-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-end">
-          <button
-            type="button"
-            onClick={onExport}
-            disabled={exporting}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/5 px-6 text-[15px] font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/10 disabled:cursor-wait disabled:opacity-70"
-          >
-            {exporting ? 'Preparing…' : 'Export'}
-            <ExportIcon size={18} />
-          </button>
+          <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
+            <button
+              type="button"
+              onClick={onExport}
+              disabled={exporting}
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/5 px-6 text-[15px] font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/10 disabled:cursor-wait disabled:opacity-70"
+            >
+              {exporting ? 'Preparing…' : 'Export'}
+              <ExportIcon size={18} />
+            </button>
+            {exportError ? (
+              <p role="alert" className="text-xs text-[#FDA29B]">
+                {exportErrorMessage(exportError)}
+              </p>
+            ) : null}
+          </div>
           <button
             type="button"
             onClick={onCreateWallet}

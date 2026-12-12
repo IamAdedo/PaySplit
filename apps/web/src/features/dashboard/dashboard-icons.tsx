@@ -88,8 +88,8 @@ export const SearchIcon = (p: IconProps) => (
 
 export const ExportIcon = (p: IconProps) => (
   <svg {...stroke(p)}>
-    <path d="M12 3v12M7 8l5-5 5 5" />
-    <path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
+    <path d="M12 15V3M7 8l5-5 5 5" />
+    <path d="M5 13v5a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-5" />
   </svg>
 );
 

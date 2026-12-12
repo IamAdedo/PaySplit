@@ -4,8 +4,6 @@ import Link from 'next/link';
 
 import { tokenStorage } from '@/lib/api';
 
-const primaryAction =
-  'inline-flex h-11 items-center justify-center rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 const secondaryAction =
   'inline-flex h-11 items-center justify-center rounded-xl border border-border bg-surface px-5 text-sm font-semibold text-ink-label hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
@@ -27,9 +25,6 @@ export default function NotFoundPage() {
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Link href={isAuthenticated ? '/dashboard' : '/'} className={secondaryAction}>
           {isAuthenticated ? 'Back to dashboard' : 'Go to homepage'}
-        </Link>
-        <Link href={isAuthenticated ? '/plan' : '/login'} className={primaryAction}>
-          {isAuthenticated ? 'Manage split rules' : 'Sign in'}
         </Link>
       </div>
     </main>

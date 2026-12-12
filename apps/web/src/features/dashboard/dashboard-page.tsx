@@ -107,6 +107,7 @@ export function DashboardPage() {
         onCreateWallet={() => router.push('/wallet')}
         onExport={exportStatement}
         exporting={exporting}
+        exportError={exportError}
       />
 
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -118,11 +119,6 @@ export function DashboardPage() {
             fallback="We couldn't load your dashboard summary. Please refresh to try again."
           />
         )}
-
-        <FormAlert
-          error={exportError}
-          fallback="Couldn't export your statement. Please try again."
-        />
 
         <SummaryCards
           summary={summaryQuery.data}

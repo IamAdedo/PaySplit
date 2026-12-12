@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ThemeProvider } from '@/components/theme/theme-context';
 import { tokenStorage } from '@/lib/api';
 
 import { ProfilePage } from './ProfilePage';
@@ -49,9 +50,11 @@ function renderPage() {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={client}>
-      <ProfilePage />
-    </QueryClientProvider>,
+    <ThemeProvider>
+      <QueryClientProvider client={client}>
+        <ProfilePage />
+      </QueryClientProvider>
+    </ThemeProvider>,
   );
 }
 

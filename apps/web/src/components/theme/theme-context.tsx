@@ -44,10 +44,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // NOTE: apps/web/src/app/globals.css currently defines only the light palette (no
-    // `.dark` token overrides or class-based dark variant), so this applies the `dark`
-    // class and remembers the preference, but the colours do not change until the
-    // dark tokens are ported.
     applyTheme(resolvedTheme);
   }, [resolvedTheme]);
 

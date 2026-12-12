@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RecentActivityCard } from './RecentActivityCard';
@@ -75,13 +75,15 @@ describe('RecentActivityCard', () => {
     await screen.findAllByText('Trip Fund top-up');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Beneficiaries' }));
+    // The list keeps the previous page while the filtered feed reloads.
+    await waitFor(() => expect(screen.queryAllByText('Trip Fund top-up')).toHaveLength(0));
     expect(screen.getAllByText('Rent transfer').length).toBeGreaterThan(0);
-    expect(screen.queryAllByText('Trip Fund top-up')).toHaveLength(0);
 
     fireEvent.change(screen.getByPlaceholderText('Search'), {
       target: { value: 'no such thing' },
     });
-    expect(screen.getByText('No matching activity')).toBeInTheDocument();
+    // Search is debounced before it reaches the query.
+    expect(await screen.findByText('No matching activity')).toBeInTheDocument();
     expect(screen.getByText('Try a different search.')).toBeInTheDocument();
   });
 });

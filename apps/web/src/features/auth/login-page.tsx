@@ -14,8 +14,12 @@ import { PaySplitLogo } from '@/components/ui/pay-split-logo';
 import { AuthLayout } from '@/features/auth/auth-layout';
 import { api, tokenStorage } from '@/lib/api';
 
-/** Only same-app paths, so a crafted `from` can't redirect off-site. */
-const safeRedirect = (from?: string | null) => (from?.startsWith('/') ? from : '/dashboard');
+/**
+ * Only same-app paths, so a crafted `from` can't redirect off-site.
+ * `//host` is rejected because browsers treat it as a protocol-relative URL.
+ */
+const safeRedirect = (from?: string | null) =>
+  from?.startsWith('/') && !from.startsWith('//') ? from : '/dashboard';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address'),
@@ -90,10 +94,10 @@ export function LoginPage() {
         />
 
         <div className="flex items-center justify-between pt-0.5">
-          <label className="inline-flex cursor-pointer select-none items-center gap-2 text-sm text-ink-label">
+          <label className="inline-flex items-center gap-2 text-sm text-ink-label cursor-pointer select-none">
             <input
               type="checkbox"
-              className="size-4 rounded border-border text-brand focus:ring-brand"
+              className="h-4 w-4 rounded border-border text-brand focus:ring-brand"
               {...register('rememberMe')}
             />
             <span>Remember for 30 days</span>
@@ -107,7 +111,7 @@ export function LoginPage() {
           </Link>
         </div>
 
-        <div className="space-y-4 border-t border-border-subtle pt-4">
+        <div className="border-t border-border-subtle pt-4 space-y-4">
           <Button type="submit" fullWidth isLoading={login.isPending}>
             Confirm
           </Button>
