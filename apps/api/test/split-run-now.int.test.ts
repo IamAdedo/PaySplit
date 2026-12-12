@@ -91,6 +91,7 @@ describe('Run Now v2 (PRD v2 §6.6)', () => {
       '/split/run-now',
       undefined,
       tokens.accessToken,
+      { 'idempotency-key': 'run-now-key-1' },
     );
     expect(request.status).toBe(200);
     expect(request.body.data.status).toBe('pending');
@@ -113,8 +114,55 @@ describe('Run Now v2 (PRD v2 §6.6)', () => {
   it('rejects when there is no unallocated salary', async () => {
     const { tokens } = await seedUser();
     expect(
+      (
+        await api(context.fastify, 'POST', '/split/run-now', undefined, tokens.accessToken, {
+          'idempotency-key': 'run-now-key-empty',
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it('requires a valid Idempotency-Key', async () => {
+    const { tokens } = await seedUser({ fundKobo: 60_000_000 });
+
+    expect(
       (await api(context.fastify, 'POST', '/split/run-now', undefined, tokens.accessToken)).status,
     ).toBe(400);
+
+    expect(
+      (
+        await api(context.fastify, 'POST', '/split/run-now', undefined, tokens.accessToken, {
+          'idempotency-key': 'short',
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it('replays the original response for a repeated Idempotency-Key', async () => {
+    const { tokens, user } = await seedUser({ fundKobo: 60_000_000 });
+    const headers = { 'idempotency-key': 'run-now-key-replay' };
+
+    const first = await api<{ data: { executionId: string } }>(
+      context.fastify,
+      'POST',
+      '/split/run-now',
+      undefined,
+      tokens.accessToken,
+      headers,
+    );
+    const second = await api<{ data: { executionId: string } }>(
+      context.fastify,
+      'POST',
+      '/split/run-now',
+      undefined,
+      tokens.accessToken,
+      headers,
+    );
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.body.data.executionId).toBe(first.body.data.executionId);
+    expect(await context.prisma.splitExecution.count({ where: { userId: user.id } })).toBe(1);
   });
 
   it('requires authentication', async () => {

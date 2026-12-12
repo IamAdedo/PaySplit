@@ -94,8 +94,9 @@ export const api = async <T = Record<string, unknown>>(
   url: string,
   payload?: unknown,
   accessToken?: string,
+  extraHeaders: Record<string, string> = {},
 ): Promise<{ status: number; body: T }> => {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...extraHeaders };
   if (accessToken !== undefined) {
     headers.authorization = `Bearer ${accessToken}`;
     if (requiresStepUp(method, url)) {

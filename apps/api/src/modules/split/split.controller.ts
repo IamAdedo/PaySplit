@@ -1,4 +1,4 @@
-import { Controller, HttpCode, HttpStatus, Inject, Post, UseGuards } from '@nestjs/common';
+import { Controller, Headers, HttpCode, HttpStatus, Inject, Post, UseGuards } from '@nestjs/common';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { JwtAuthGuard } from '../../common/jwt-auth.guard';
@@ -18,7 +18,10 @@ export class SplitController {
 
   @Post('run-now')
   @HttpCode(HttpStatus.OK)
-  async runNow(@CurrentUser() user: AccessTokenPayload) {
-    return { data: await this.split.requestRunNow(user.sub) };
+  async runNow(
+    @CurrentUser() user: AccessTokenPayload,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return { data: await this.split.requestRunNow(user.sub, idempotencyKey) };
   }
 }
