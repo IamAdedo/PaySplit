@@ -123,9 +123,7 @@ export function ForgotPasswordPage() {
       {step === 'email' ? (
         <>
           <div className="flex flex-col items-center text-center">
-            <div className="hidden sm:block">
-              <PaySplitLogo variant="dark" />
-            </div>
+            <PaySplitLogo variant="dark" />
             <h1
               id="auth-dialog-title"
               className="mt-4 text-2xl font-semibold tracking-tight text-ink"
@@ -171,9 +169,7 @@ export function ForgotPasswordPage() {
       {step === 'code' ? (
         <>
           <div className="flex flex-col items-center text-center">
-            <div className="hidden sm:block">
-              <PaySplitLogo variant="dark" />
-            </div>
+            <PaySplitLogo variant="dark" />
             <h1
               id="auth-dialog-title"
               className="mt-4 text-2xl font-semibold tracking-tight text-ink"
@@ -218,9 +214,7 @@ export function ForgotPasswordPage() {
       {step === 'reset' ? (
         <>
           <div className="flex flex-col items-center text-center">
-            <div className="hidden sm:block">
-              <PaySplitLogo variant="dark" />
-            </div>
+            <PaySplitLogo variant="dark" />
             <h1
               id="auth-dialog-title"
               className="mt-4 text-2xl font-semibold tracking-tight text-ink"
@@ -271,9 +265,7 @@ export function ForgotPasswordPage() {
       {step === 'done' ? (
         <>
           <div className="flex flex-col items-center text-center">
-            <div className="hidden sm:block">
-              <PaySplitLogo variant="dark" />
-            </div>
+            <PaySplitLogo variant="dark" />
             <h1
               id="auth-dialog-title"
               className="mt-4 text-2xl font-semibold tracking-tight text-ink"

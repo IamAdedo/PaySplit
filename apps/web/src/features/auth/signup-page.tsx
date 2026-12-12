@@ -51,20 +51,14 @@ export function SignupPage() {
   return (
     <AuthLayout>
       <div className="flex flex-col items-center text-center">
-        <div className="hidden sm:block">
-          <PaySplitLogo variant="dark" />
-        </div>
+        <PaySplitLogo variant="dark" />
         <h1 id="auth-dialog-title" className="mt-4 text-2xl font-semibold tracking-tight text-ink">
           Create an account
         </h1>
         <p className="mt-1.5 text-sm text-ink-muted">Enter your email to create account</p>
       </div>
 
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="mt-6 flex flex-1 flex-col gap-4"
-        noValidate
-      >
+      <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
         <FormAlert error={signup.error} fallback="Unable to create account." />
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -94,7 +88,7 @@ export function SignupPage() {
           {...register('email')}
         />
 
-        <div className="mt-auto space-y-4 border-t border-border-subtle pt-4">
+        <div className="space-y-4 border-t border-border-subtle pt-4">
           <Button type="submit" fullWidth isLoading={signup.isPending}>
             Confirm
           </Button>

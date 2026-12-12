@@ -52,7 +52,7 @@ export const FormInput = forwardRef<HTMLInputElement, FormInputProps>(
               undefined
             }
             className={cn(
-              'h-[50px] w-full rounded-xl border bg-surface px-3.5 text-[15px] text-ink placeholder:text-ink-muted transition-colors outline-none sm:h-11',
+              'h-11 w-full rounded-xl border bg-surface px-3.5 text-[15px] text-ink placeholder:text-ink-muted transition-colors outline-none',
               isPassword && 'pr-11',
               error
                 ? 'border-danger focus:border-danger focus:ring-3 focus:ring-danger/15'

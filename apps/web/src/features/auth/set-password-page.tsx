@@ -94,9 +94,7 @@ export function SetPasswordPage() {
   return (
     <AuthLayout onClose={() => router.push('/verify-email')}>
       <div className="flex flex-col items-center text-center">
-        <div className="hidden sm:block">
-          <PaySplitLogo variant="dark" />
-        </div>
+        <PaySplitLogo variant="dark" />
         <h1 id="auth-dialog-title" className="mt-4 text-2xl font-semibold tracking-tight text-ink">
           Set your password
         </h1>
