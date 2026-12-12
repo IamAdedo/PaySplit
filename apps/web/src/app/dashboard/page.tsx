@@ -1,10 +1,10 @@
 import { AppShell } from '@/components/app-shell';
-import { DashboardHome } from '@/components/dashboard/dashboard-home';
+import { DashboardPage } from '@/features/dashboard/dashboard-page';
 
-export default function DashboardPage() {
+export default function DashboardRoute() {
   return (
     <AppShell active="dashboard">
-      <DashboardHome />
+      <DashboardPage />
     </AppShell>
   );
 }
