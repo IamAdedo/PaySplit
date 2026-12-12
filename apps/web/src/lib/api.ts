@@ -308,6 +308,13 @@ export const api = {
       method: 'POST',
       accessToken,
     }),
+  pauseSplitRule: (accessToken: string, id: string) =>
+    request<{ data: SplitRuleSummary }>(`/split-rules/${id}/pause`, {
+      method: 'POST',
+      accessToken,
+    }),
+  deleteSplitRule: (accessToken: string, id: string) =>
+    request<void>(`/split-rules/${id}`, { method: 'DELETE', accessToken }),
   salaryAccount: (accessToken: string) =>
     request<{ data: SalaryAccountSummary }>('/salary-account', { accessToken }),
   provisionSalaryAccount: (accessToken: string) =>
@@ -329,6 +336,8 @@ export const api = {
       { accessToken },
     );
   },
+  transaction: (accessToken: string, id: string) =>
+    request<{ data: TransactionSummary }>(`/transactions/${id}`, { accessToken }),
   transactionReceipt: (accessToken: string, id: string) =>
     requestText(`/transactions/${id}/receipt`, { accessToken }),
   settings: (accessToken: string) =>

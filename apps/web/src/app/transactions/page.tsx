@@ -1,11 +1,16 @@
-import { AppShell } from '@/components/app-shell';
-import { TransactionsView } from '@/components/transactions/transactions-view';
+import { Suspense } from 'react';
 
-export default function TransactionsPage() {
+import { AppShell } from '@/components/app-shell';
+import { TransactionsPage } from '@/features/transactions/pages/TransactionsPage';
+
+export default function TransactionsRoute() {
   return (
     <AppShell active="transactions">
       <div className="mx-auto max-w-6xl">
-        <TransactionsView />
+        {/* useSearchParams (the ?type= tab) needs a Suspense boundary at build time. */}
+        <Suspense fallback={null}>
+          <TransactionsPage />
+        </Suspense>
       </div>
     </AppShell>
   );

@@ -36,7 +36,7 @@ const RULE_SUMMARY = {
 
 const DESTINATION = { type: 'wallet' as const, id: 'w1', name: 'Trip Fund' };
 
-function renderModal(props: { destination: typeof DESTINATION; rule?: LinkedRule | null }) {
+function renderModal(props: { destination?: typeof DESTINATION; rule?: LinkedRule | null }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -140,5 +140,16 @@ describe('SplitRuleFormModal', () => {
         priority: 2,
       });
     });
+  });
+
+  it('picks a destination when opened without one', async () => {
+    renderModal({});
+
+    expect(screen.getByText('Move to Wallet')).toBeInTheDocument();
+    expect(screen.getByLabelText('Select Wallet *')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: /Send to Beneficiary/ }));
+
+    expect(screen.getByLabelText('Select Beneficiary *')).toBeInTheDocument();
   });
 });

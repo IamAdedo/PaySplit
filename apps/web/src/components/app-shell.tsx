@@ -13,7 +13,7 @@ const NAV_ITEMS: Array<{ key: AppNavKey; label: string; href: string }> = [
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard' },
   { key: 'transactions', label: 'Transactions', href: '/transactions' },
   { key: 'wallet', label: 'My Wallet', href: '/wallet' },
-  { key: 'split-rules', label: 'Split Rules', href: '/plan' },
+  { key: 'split-rules', label: 'Split Rules', href: '/split-rules' },
 ];
 
 function BellIcon({ className = '' }: { className?: string }) {

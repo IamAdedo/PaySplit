@@ -111,15 +111,26 @@ async function seedStepUp(page: Page, request: APIRequestContext, email: string)
 
 /** Creates a confirmed destination and an activated plan through the UI. */
 export async function createPlan(page: Page): Promise<void> {
-  await page.goto('/destinations');
-  await page.getByLabel('Destination type').selectOption('person');
-  await page.getByPlaceholder('Label (e.g. Mother)').fill('Mother');
-  await page.getByLabel('Bank', { exact: true }).selectOption('058');
-  await page.getByPlaceholder('Account number (10 digits)').fill('0123456789');
-  await page.getByRole('button', { name: 'Resolve account' }).click();
-  await expect(page.getByText('SALARIED SOLA')).toBeVisible();
-  await page.getByRole('button', { name: 'Confirm destination' }).click();
-  await expect(page.getByText('Destination confirmed')).toBeVisible();
+  // The v1 bank-destination form was retired with the v2 money screens, so the
+  // legacy destination the v1 plan builder still needs is seeded through the API.
+  const { accessToken, stepUpToken } = await page.evaluate(() => ({
+    accessToken: (
+      JSON.parse(window.localStorage.getItem('paysplit.tokens') ?? '{}') as {
+        accessToken?: string;
+      }
+    ).accessToken,
+    stepUpToken: window.localStorage.getItem('paysplit.stepUp') ?? '',
+  }));
+  const headers = {
+    authorization: `Bearer ${accessToken ?? ''}`,
+    'x-step-up-token': stepUpToken,
+  };
+  const created = await page.request.post(`${API_URL}/destinations`, {
+    headers,
+    data: { kind: 'person', label: 'Mother', bankCode: '058', accountNumber: '0123456789' },
+  });
+  const { data } = (await created.json()) as { data: { id: string } };
+  await page.request.post(`${API_URL}/destinations/${data.id}/confirm`, { headers });
 
   await page.goto('/plan');
   await page.getByLabel('Payday (day of month)').fill(String(new Date().getDate()));
