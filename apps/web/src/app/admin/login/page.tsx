@@ -1,5 +1,5 @@
-import { AdminLoginForm } from '@/components/admin/admin-login-form';
+import { AdminLoginPage } from '@/features/auth/admin-login-page';
 
-export default function AdminLoginPage() {
-  return <AdminLoginForm />;
+export default function AdminLoginRoute() {
+  return <AdminLoginPage />;
 }
