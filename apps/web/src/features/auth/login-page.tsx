@@ -59,7 +59,9 @@ export function LoginPage() {
   return (
     <AuthLayout>
       <div className="flex flex-col items-center text-center">
-        <PaySplitLogo variant="dark" />
+        <div className="hidden sm:block">
+          <PaySplitLogo variant="dark" />
+        </div>
         <h1 id="auth-dialog-title" className="mt-4 text-2xl font-semibold tracking-tight text-ink">
           Welcome back!
         </h1>
@@ -68,7 +70,11 @@ export function LoginPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="mt-6 flex flex-1 flex-col gap-4"
+        noValidate
+      >
         <FormAlert error={login.error} fallback="Invalid email or password." />
 
         <FormInput
@@ -107,7 +113,7 @@ export function LoginPage() {
           </Link>
         </div>
 
-        <div className="space-y-4 border-t border-border-subtle pt-4">
+        <div className="mt-auto space-y-4 border-t border-border-subtle pt-4">
           <Button type="submit" fullWidth isLoading={login.isPending}>
             Confirm
           </Button>
