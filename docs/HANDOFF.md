@@ -164,26 +164,31 @@ Ported and committed (all from the reference):
   Adapted to our API: Nigeria-only (no international ID path), phone saved via
   settings, liveness without uploading the selfie, and `/onboarding` skips to
   the bank steps once KYC is approved.
+- **Setup checklist + salary account** at `/setup`: `SetupWizardPanel`,
+  `SetupStepper`, `WizardSteps`, `IncomeStep`, `RecipientStep`, `RuleStep`,
+  `WalletStep`, `StepFooter`, `AccountDetailsDialog`, `SimulateCreditForm`.
+  Adapted to our API: payday saved via settings, checklist derived from
+  settings/wallets/beneficiaries/split-rules, wallet category enums, bank-link
+  account resolution, bps for percentage rules, and simulate credit through
+  `POST /cycles/run-now`. Added `api.splitRules`, `api.createSplitRule`,
+  `api.salaryAccount`, `api.provisionSalaryAccount`.
 
 Still to port (queue):
 
-1. **Setup wizard + salary account**: `SetupStepper`, `IncomeStep`,
-   `RecipientStep`, `RuleStep`, `WalletStep`, `SimulateCreditForm`,
-   `AccountDetailsDialog`.
-2. **Dashboard**: `DashboardHero`, `SummaryCards`, `CashFlowChart`,
+1. **Dashboard**: `DashboardHero`, `SummaryCards`, `CashFlowChart`,
    `SalaryPartitionCard`, `DashboardWalletsCard`, `RecentActivityCard`,
    `NotificationStack`, `Onboarding`.
-3. **Money features**: wallets (`WalletsTab`, `WalletCard`, `WalletFormModal`,
+2. **Money features**: wallets (`WalletsTab`, `WalletCard`, `WalletFormModal`,
    `MoveFundsModal`, `WalletDetailPage`), beneficiaries (`BeneficiariesTab`,
    `BeneficiaryFormModal`, `BeneficiaryDetailPage`), split rules
    (`SplitRulesTable`, `SplitRuleFormModal`, `AllocationSummary`), transactions
    (`TransactionsTable`, `TransactionDetailsDrawer`, `ExportStatementButton`,
    `receipt.ts`), destinations page.
-4. **Profile & notifications**: `ProfilePage` sections, `NotificationsMenu`.
-5. **Admin pages**: `AdminLoginPage`, admin console screens.
-6. **Mobile layouts** per the mobile frames (the shell already has a mobile
+3. **Profile & notifications**: `ProfilePage` sections, `NotificationsMenu`.
+4. **Admin pages**: `AdminLoginPage`, admin console screens.
+5. **Mobile layouts** per the mobile frames (the shell already has a mobile
    bottom nav).
-7. Retire the remaining superseded hand-built components and update the
+6. Retire the remaining superseded hand-built components and update the
    Playwright journeys to the new UI.
 
 ## 7. Operational gotchas (learned the hard way)
