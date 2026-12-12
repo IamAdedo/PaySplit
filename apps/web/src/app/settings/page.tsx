@@ -1,10 +1,6 @@
-import { AppShell } from '@/components/app-shell';
-import { SettingsView } from '@/components/settings/settings-view';
+import { redirect } from 'next/navigation';
 
+/** The reference routes /app/settings to the profile screen; keep old links working. */
 export default function SettingsPage() {
-  return (
-    <AppShell active="dashboard">
-      <SettingsView />
-    </AppShell>
-  );
+  redirect('/profile');
 }

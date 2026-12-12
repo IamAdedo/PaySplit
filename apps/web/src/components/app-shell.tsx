@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { BrandMark } from '@/components/brand-mark';
+import { NotificationsMenu } from '@/features/notifications/components/NotificationsMenu';
 import { api, tokenStorage } from '@/lib/api';
 
 export type AppNavKey = 'dashboard' | 'transactions' | 'wallet' | 'split-rules';
@@ -15,25 +16,6 @@ const NAV_ITEMS: Array<{ key: AppNavKey; label: string; href: string }> = [
   { key: 'wallet', label: 'My Wallet', href: '/wallet' },
   { key: 'split-rules', label: 'Split Rules', href: '/split-rules' },
 ];
-
-function BellIcon({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 20 20" className={className} fill="none" aria-hidden="true">
-      <path
-        d="M10 2.5a4.5 4.5 0 0 0-4.5 4.5v3l-1.2 2.4a.6.6 0 0 0 .54.87h10.32a.6.6 0 0 0 .54-.87l-1.2-2.4v-3A4.5 4.5 0 0 0 10 2.5Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8 15.5a2 2 0 0 0 4 0"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
 
 function SearchIcon({ className = '' }: { className?: string }) {
   return (
@@ -68,7 +50,7 @@ function NavIcon({ navKey, className = '' }: { navKey: AppNavKey; className?: st
  * Authenticated app shell matching the Figma Navigation (desktop) and the
  * mobile frames' bottom navigation on small screens.
  */
-export function AppShell({ active, children }: { active: AppNavKey; children: ReactNode }) {
+export function AppShell({ active, children }: { active?: AppNavKey; children: ReactNode }) {
   const tokens = tokenStorage.get();
   const me = useQuery({
     queryKey: ['me'],
@@ -109,13 +91,7 @@ export function AppShell({ active, children }: { active: AppNavKey; children: Re
         </nav>
 
         <div className="flex items-center justify-end gap-[12px] md:w-[216px]">
-          <button
-            type="button"
-            aria-label="Notifications"
-            className="hidden size-[40px] items-center justify-center rounded-[12px] border border-[#e4e4e4] text-[#171918] hover:bg-[#f7f8f9] md:flex"
-          >
-            <BellIcon className="size-5" />
-          </button>
+          <NotificationsMenu />
           <button
             type="button"
             aria-label="Search"
@@ -124,7 +100,7 @@ export function AppShell({ active, children }: { active: AppNavKey; children: Re
             <SearchIcon className="size-5" />
           </button>
           <Link
-            href="/settings"
+            href="/profile"
             className="flex h-[40px] items-center gap-[8px] rounded-[12px] border border-[#e4e4e4] px-[12px] hover:bg-[#f7f8f9]"
           >
             <span className="flex size-[23px] items-center justify-center rounded-full bg-[#33a7f5] text-[11px] font-semibold text-white">
