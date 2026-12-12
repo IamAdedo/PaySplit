@@ -180,8 +180,13 @@ Ported and committed (all from the reference):
   none; the chart is hand-built SVG/CSS.
 - **Admin login** at `/admin/login`: the reference admin sign-in design with
   our required authenticator-code (MFA) field; stores the admin token and
-  opens the console. The reference has no admin console screens beyond login,
-  so our hand-built console remains (documented gap).
+  opens the console.
+- **Admin console**: the Talent Nation reference only has the sign-in screen,
+  so the console was borrowed from the other PaySplit implementation
+  (`github.com/olareign/paysplit`, cloned as a read-only reference): shell with
+  Overview, Users, Cycles, Payouts, Salary pay-ins, Reconciliation and
+  Settings (kill switch + sign-out), adapted to our admin API. User detail,
+  KYC decisions and admin password change are left out (no endpoints).
 - **Cleanup (partial)**: `/onboarding` now only links the salary account and
   authorizes the direct debit; the duplicated KYC steps were removed because
   KYC lives at `/kyc`.
