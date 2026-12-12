@@ -83,6 +83,12 @@ mobile frame against the ported screen and fixing layout differences - screen by
 screen, with the Figma MCP as the source of truth. It is tracked as its own phase
 rather than a single change.
 
+Progress: the Onboarding Pages (auth) section is adapted from the frame metadata
+(full-screen mobile pages, 16px gutters, 50px inputs/buttons, pinned footers,
+desktop preserved at `sm`+). Exact visual matching is pending: the Figma MCP hit
+the Starter plan's tool-call limit, so no `get_design_context` output was
+available for those frames. Revisit when the quota resets.
+
 ## API flow mismatches to resolve
 
 Ported screens must keep the reference (Figma) UX, so where our API differs we adapt the API, not the design.
