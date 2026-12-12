@@ -1,0 +1,37 @@
+# Render Blueprint for the PaySplit BullMQ worker.
+# The worker is a long-running process (queues, schedulers, retries), so it
+# cannot run on Vercel. Create the Blueprint from this file in the Render
+# dashboard, then fill the secret environment variables there (they are never
+# committed). The API stays on Vercel.
+services:
+  - type: worker
+    name: paysplit-worker
+    runtime: node
+    plan: starter
+    region: oregon
+    branch: main
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @paysplit/api db:generate &&
+      pnpm --filter @paysplit/shared --filter @paysplit/providers --filter @paysplit/ledger build &&
+      pnpm --filter @paysplit/worker build
+    startCommand: node apps/worker/dist/main.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '22'
+      # Secrets: set these in the Render dashboard, never in this file.
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: FIELD_ENCRYPTION_KEY
+        sync: false
+      # Provider configuration: fake for a sandbox, real once the live
+      # adapters and credentials exist. The fake provider is never deployed.
+      - key: PROVIDER_MODE
+        sync: false
+      - key: FAKE_PROVIDER_URL
+        sync: false
