@@ -193,14 +193,18 @@ Ported and committed (all from the reference):
   (table, details drawer, export statement, receipt). Adapted: the summary is
   derived from the rules plus the plan's salary baseline, search and paging are
   client-side, and the cursor feed is loaded newest-first.
+- **Profile & notifications**: `/profile` (personal details, income settings,
+  notification settings, sidebar) with `/settings` redirecting there, and the
+  header `NotificationsMenu`. Adapted: names are read-only, only the phone
+  saves, the notification feed is derived from transactions, and security/
+  appearance/photo sections are omitted for lack of endpoints.
 
 Still to port (queue):
 
-1. **Profile & notifications**: `ProfilePage` sections, `NotificationsMenu`.
-2. **Admin console screens** (admin login is ported).
-3. **Mobile layouts** per the mobile frames (the shell already has a mobile
+1. **Admin console screens** (admin login is ported).
+2. **Mobile layouts** per the mobile frames (the shell already has a mobile
    bottom nav).
-4. Retire the remaining superseded hand-built components and update the
+3. Retire the remaining superseded hand-built components and update the
    Playwright journeys to the new UI.
 
 ## 7. Operational gotchas (learned the hard way)
