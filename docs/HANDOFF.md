@@ -188,17 +188,19 @@ Ported and committed (all from the reference):
   derived from transactions, categories from shared enums; wallet accents,
   linked rules and next-split dates are derived where possible and otherwise
   omitted (documented in the ported code).
+- **Split rules & transactions**: `/split-rules` (rules table with pause,
+  resume, edit and delete, plus the allocation summary) and `/transactions`
+  (table, details drawer, export statement, receipt). Adapted: the summary is
+  derived from the rules plus the plan's salary baseline, search and paging are
+  client-side, and the cursor feed is loaded newest-first.
 
 Still to port (queue):
 
-1. **Split rules & transactions**: `SplitRulesTable`, `AllocationSummary`,
-   transactions (`TransactionsTable`, `TransactionDetailsDrawer`,
-   `ExportStatementButton`, `receipt.ts`).
-2. **Profile & notifications**: `ProfilePage` sections, `NotificationsMenu`.
-3. **Admin console screens** (admin login is ported).
-4. **Mobile layouts** per the mobile frames (the shell already has a mobile
+1. **Profile & notifications**: `ProfilePage` sections, `NotificationsMenu`.
+2. **Admin console screens** (admin login is ported).
+3. **Mobile layouts** per the mobile frames (the shell already has a mobile
    bottom nav).
-5. Retire the remaining superseded hand-built components and update the
+4. Retire the remaining superseded hand-built components and update the
    Playwright journeys to the new UI.
 
 ## 7. Operational gotchas (learned the hard way)
