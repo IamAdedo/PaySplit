@@ -254,6 +254,17 @@ export const api = {
     }),
   deleteBeneficiary: (accessToken: string, id: string) =>
     request<void>(`/beneficiaries/${id}`, { method: 'DELETE', accessToken }),
+  splitRules: (accessToken: string) =>
+    request<{ data: SplitRuleSummary[] }>('/split-rules', { accessToken }),
+  createSplitRule: (accessToken: string, body: SplitRuleCreate) =>
+    request<{ data: SplitRuleSummary }>('/split-rules', { method: 'POST', body, accessToken }),
+  salaryAccount: (accessToken: string) =>
+    request<{ data: SalaryAccountSummary }>('/salary-account', { accessToken }),
+  provisionSalaryAccount: (accessToken: string) =>
+    request<{ data: SalaryAccountSummary }>('/salary-account/provision', {
+      method: 'POST',
+      accessToken,
+    }),
   transactions: (
     accessToken: string,
     query: { limit?: number; type?: string; from?: string; to?: string; cursor?: string } = {},
@@ -452,6 +463,37 @@ export type BeneficiarySummary = {
   maskedAccountNumber: string;
   narration: string | null;
   createdAt: string;
+};
+
+export type SplitRuleSummary = {
+  id: string;
+  name: string;
+  destinationType: 'wallet' | 'beneficiary';
+  destinationId: string;
+  destinationName: string;
+  kind: string;
+  value: number;
+  priority: number;
+  status: string;
+  createdAt: string;
+};
+
+/** POST /split-rules. `value` is kobo for fixed rules and basis points for percent rules. */
+export type SplitRuleCreate = {
+  name: string;
+  destinationType: 'wallet' | 'beneficiary';
+  destinationId: string;
+  kind: 'fixed' | 'percent';
+  value: number;
+  priority: number;
+};
+
+export type SalaryAccountSummary = {
+  id: string;
+  accountName: string;
+  accountNumber: string;
+  bankName: string;
+  status: string;
 };
 
 export type PlanRulePayload = {
