@@ -180,7 +180,11 @@ Ported and committed (all from the reference):
   none; the chart is hand-built SVG/CSS.
 - **Admin login** at `/admin/login`: the reference admin sign-in design with
   our required authenticator-code (MFA) field; stores the admin token and
-  opens the console.
+  opens the console. The reference has no admin console screens beyond login,
+  so our hand-built console remains (documented gap).
+- **Cleanup (partial)**: `/onboarding` now only links the salary account and
+  authorizes the direct debit; the duplicated KYC steps were removed because
+  KYC lives at `/kyc`.
 - **Money features**: wallets (`/wallet`, `/wallet/[id]`, form and move-funds
   modals), beneficiaries (`/beneficiaries`, `/beneficiaries/[id]`, form modal),
   the destinations page (`/destinations`) and the split-rule form modal.
@@ -199,13 +203,12 @@ Ported and committed (all from the reference):
   saves, the notification feed is derived from transactions, and security/
   appearance/photo sections are omitted for lack of endpoints.
 
-Still to port (queue):
+Still to finish (queue):
 
-1. **Admin console screens** (admin login is ported).
-2. **Mobile layouts** per the mobile frames (the shell already has a mobile
-   bottom nav).
-3. Retire the remaining superseded hand-built components and update the
-   Playwright journeys to the new UI.
+1. **Mobile layouts** per the mobile frames (Figma node 1:9): a dedicated
+   phase with 9 sections and 80+ frames - see the port plan.
+2. Retire the remaining superseded hand-built components and keep the
+   Playwright journeys green.
 
 ## 7. Operational gotchas (learned the hard way)
 

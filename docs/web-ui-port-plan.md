@@ -68,10 +68,20 @@ Profile & Settings, Analytics).
 | Destinations       | `features/destinations`                        | **Done**: destinations page at `/destinations` (legacy v1 surface kept until it is retired).                                                                                                                                                                                                                        |
 | Profile & Settings | `features/profile`                             | **Done** at `/profile` (`/settings` redirects): personal details, income, notification settings, sidebar. Names read-only, no security/appearance/photo sections (no endpoints).                                                                                                                                    |
 | Notifications      | `features/notifications`                       | **Done**: header menu; the feed is derived from recent transactions (no user-facing notifications endpoint).                                                                                                                                                                                                        |
-| Admin              | `features/auth/AdminLoginPage` + admin console | **Partly done**: admin login ported at `/admin/login` (with our required MFA code field); console screens left.                                                                                                                                                                                                     |
+| Admin              | `features/auth/AdminLoginPage` + admin console | **Done where the reference has screens**: admin login ported at `/admin/login` (with our required MFA code field). The reference has no console screens, so our hand-built console remains documented as a gap.                                                                                                     |
 | Analytics          | no reference feature                           | **Left**: our `/analytics` page is hand-built; the reference has no equivalent to port, so document the gap before improvising.                                                                                                                                                                                     |
 | Mobile layouts     | mobile frames (Figma node 1:9)                 | **Left**: mobile layouts per the mobile frames (the shell already has a mobile bottom nav).                                                                                                                                                                                                                         |
 | Cleanup            | –                                              | **Left**: retire the remaining superseded hand-built components and update the Playwright journeys to the new UI.                                                                                                                                                                                                   |
+
+## Mobile layouts (Figma node 1:9)
+
+The mobile file is a full parallel design system with 9 sections and 80+ frames:
+Onboarding Pages, Homepage, History, Wallet, Split Rules, Profile, Analytics,
+Profile KYC and Setup Checklist. Most ported screens already carry the
+reference's responsive Tailwind classes, so this phase is about comparing each
+mobile frame against the ported screen and fixing layout differences - screen by
+screen, with the Figma MCP as the source of truth. It is tracked as its own phase
+rather than a single change.
 
 ## API flow mismatches to resolve
 
