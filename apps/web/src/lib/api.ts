@@ -233,6 +233,23 @@ export const api = {
     accessToken: string,
     body: { name: string; category: string; targetKobo?: number; description?: string },
   ) => request<{ data: WalletSummary }>('/wallets', { method: 'POST', body, accessToken }),
+  wallet: (accessToken: string, id: string) =>
+    request<{ data: WalletSummary }>(`/wallets/${id}`, { accessToken }),
+  updateWallet: (
+    accessToken: string,
+    id: string,
+    body: { name?: string; category?: string; targetKobo?: number; description?: string },
+  ) =>
+    request<{ data: WalletSummary }>(`/wallets/${id}`, {
+      method: 'PATCH',
+      body,
+      accessToken,
+    }),
+  moveWalletFunds: (accessToken: string, id: string, body: { amountKobo: number }) =>
+    request<{ data: { id: string; reference: string; amountKobo: number; status: string } }>(
+      `/wallets/${id}/move-to-salary`,
+      { method: 'POST', body, accessToken },
+    ),
   deleteWallet: (accessToken: string, id: string) =>
     request<void>(`/wallets/${id}`, { method: 'DELETE', accessToken }),
   beneficiaries: (accessToken: string) =>
@@ -252,12 +269,45 @@ export const api = {
       body,
       accessToken,
     }),
+  beneficiary: (accessToken: string, id: string) =>
+    request<{ data: BeneficiarySummary }>(`/beneficiaries/${id}`, { accessToken }),
+  updateBeneficiary: (
+    accessToken: string,
+    id: string,
+    body: {
+      name?: string;
+      category?: string;
+      narration?: string | null;
+      bankCode?: string;
+      accountNumber?: string;
+    },
+  ) =>
+    request<{ data: BeneficiarySummary }>(`/beneficiaries/${id}`, {
+      method: 'PATCH',
+      body,
+      accessToken,
+    }),
   deleteBeneficiary: (accessToken: string, id: string) =>
     request<void>(`/beneficiaries/${id}`, { method: 'DELETE', accessToken }),
   splitRules: (accessToken: string) =>
     request<{ data: SplitRuleSummary[] }>('/split-rules', { accessToken }),
   createSplitRule: (accessToken: string, body: SplitRuleCreate) =>
     request<{ data: SplitRuleSummary }>('/split-rules', { method: 'POST', body, accessToken }),
+  updateSplitRule: (
+    accessToken: string,
+    id: string,
+    body: { name?: string; kind?: 'fixed' | 'percent'; value?: number; priority?: number },
+  ) =>
+    request<{ data: SplitRuleSummary }>(`/split-rules/${id}`, {
+      method: 'PATCH',
+      body,
+      accessToken,
+    }),
+  activateSplitRule: (accessToken: string, id: string) =>
+    request<{ data: SplitRuleSummary }>(`/split-rules/${id}/activate`, {
+      method: 'POST',
+      accessToken,
+    }),
   salaryAccount: (accessToken: string) =>
     request<{ data: SalaryAccountSummary }>('/salary-account', { accessToken }),
   provisionSalaryAccount: (accessToken: string) =>
