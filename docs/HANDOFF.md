@@ -114,6 +114,9 @@ Ported from the reference (design system + auth shell), see section 6.
 - Latest deployment of the pushed commit is **READY**, `get_runtime_errors`
   reports none. (Earlier ERROR deploys were fixed by building workspace
   dependencies before each service build via per-service `buildCommand`.)
+- The API build script runs `prisma generate && tsc`. Keep it: Vercel can reuse
+  a cached install whose generated Prisma client predates a schema change, and
+  the build then fails with "property does not exist" errors.
 - **Vercel Authentication (SSO) is enabled** on the project - the owner must
   decide whether to disable it for public access.
 - The owner adds environment variables on the server side. Required:
