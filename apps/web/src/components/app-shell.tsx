@@ -2,135 +2,182 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { BrandMark } from '@/components/brand-mark';
+import { Avatar } from '@/components/ui/avatar';
+import { PaySplitLogo } from '@/components/ui/pay-split-logo';
+import { ThemeToggleButton } from '@/components/ui/theme-toggle';
+import { SignOutDialog } from '@/features/auth/sign-out-dialog';
 import { NotificationsMenu } from '@/features/notifications/components/NotificationsMenu';
+import { AccountDetailsDialog } from '@/features/salary-account/components/AccountDetailsDialog';
 import { api, tokenStorage } from '@/lib/api';
+import { cn } from '@/lib/utils';
 
 export type AppNavKey = 'dashboard' | 'transactions' | 'wallet' | 'split-rules';
 
 const NAV_ITEMS: Array<{ key: AppNavKey; label: string; href: string }> = [
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard' },
   { key: 'transactions', label: 'Transactions', href: '/transactions' },
-  { key: 'wallet', label: 'My Wallet', href: '/wallet' },
+  { key: 'wallet', label: 'Destination', href: '/destinations' },
   { key: 'split-rules', label: 'Split Rules', href: '/split-rules' },
 ];
 
-function SearchIcon({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 20 20" className={className} fill="none" aria-hidden="true">
-      <circle cx="9" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.5" />
-      <path d="m13.5 13.5 3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function NavIcon({ navKey, className = '' }: { navKey: AppNavKey; className?: string }) {
-  const paths: Record<AppNavKey, string> = {
-    dashboard: 'M3 9.5 10 3l7 6.5M5 8.5V17h4v-5h2v5h4V8.5',
-    transactions: 'M4 5h12M4 10h12M4 15h8',
-    wallet: 'M3 6h14v10H3zM3 9h14M13 12.5h1.5',
-    'split-rules': 'M4 6h12M4 10h8M4 14h12M14 8v4',
-  };
-  return (
-    <svg viewBox="0 0 20 20" className={className} fill="none" aria-hidden="true">
-      <path
-        d={paths[navKey]}
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+interface AppShellProps {
+  children: ReactNode;
+  /** Render children edge to edge (the dashboard's dark hero); pages then handle their own width. */
+  fullBleed?: boolean;
+  /**
+   * The reference derives the active tab from the pathname. We keep the existing
+   * `active` prop so feature pages (the KYC page) keep working unchanged.
+   */
+  active?: AppNavKey;
 }
 
 /**
  * Authenticated app shell matching the Figma Navigation (desktop) and the
- * mobile frames' bottom navigation on small screens.
+ * mobile frames' scrollable nav strip on small screens.
  */
-export function AppShell({ active, children }: { active?: AppNavKey; children: ReactNode }) {
+export function AppShell({ children, fullBleed = false, active }: AppShellProps) {
   const tokens = tokenStorage.get();
+  const accessToken = tokens?.accessToken ?? '';
+  const [dialog, setDialog] = useState<'account' | 'sign-out' | null>(null);
+
   const me = useQuery({
     queryKey: ['me'],
-    queryFn: () => api.me(tokens?.accessToken ?? ''),
+    queryFn: () => api.me(accessToken),
     enabled: tokens !== null,
   });
-  const name = me.data?.data.email?.split('@')[0] ?? 'Account';
-  const initials = name.slice(0, 1).toUpperCase();
+
+  const user = me.data?.data;
+  const initials = `${user?.firstName?.[0] ?? ''}${user?.lastName?.[0] ?? ''}`.toUpperCase() || 'U';
+  const iconButton =
+    'flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink hover:bg-surface-subtle transition-colors';
 
   return (
-    <div className="min-h-screen bg-[#f7f8f9] text-[#171918]">
-      <header className="sticky top-0 z-20 flex h-[62px] items-center justify-between border-b border-[#e4e4e4] bg-white px-4 md:px-[36px]">
-        <Link href="/dashboard" className="flex items-center gap-[9px] md:w-[216px]">
-          <BrandMark className="size-[30px] text-[#171918]" />
-          <span className="text-[16px] font-medium">Paysplit</span>
-        </Link>
+    <div className="min-h-screen bg-canvas text-ink">
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-lg bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-lg focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:h-[72px] sm:px-6 lg:px-8">
+          <Link
+            href="/dashboard"
+            aria-label="PaySplit dashboard"
+            className="flex items-center gap-2.5 rounded-lg"
+          >
+            <PaySplitLogo showWordmark />
+          </Link>
 
-        <nav className="hidden h-[62px] items-end md:flex" aria-label="Primary">
-          {NAV_ITEMS.map((item) =>
-            active === item.key ? (
-              <span
-                key={item.key}
-                className="flex items-start border-b-4 border-[#33a7f5] px-[12px] py-[23px] text-[14px] font-semibold"
-                aria-current="page"
+          <nav aria-label="Main" className="hidden md:flex h-full items-center gap-7">
+            {NAV_ITEMS.map((item) => {
+              const isActive = active === item.key;
+              return (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'relative inline-flex h-full items-center text-sm font-medium transition-colors',
+                    isActive ? 'text-ink' : 'text-ink-muted hover:text-ink',
+                  )}
+                >
+                  {item.label}
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 left-0 right-0 h-0.5 animate-fade-in bg-brand rounded-full"
+                    />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center gap-2.5">
+            <Link href="/transactions" aria-label="Search transactions" className={iconButton}>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                {item.label}
-              </span>
-            ) : (
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+            </Link>
+
+            <ThemeToggleButton />
+
+            <NotificationsMenu />
+
+            <button
+              type="button"
+              onClick={() => setDialog('account')}
+              aria-haspopup="dialog"
+              aria-label={`Account: ${user?.firstName ?? 'your account'}`}
+              className="flex h-10 items-center gap-2 rounded-xl border border-border-subtle bg-surface pl-1.5 pr-3 text-sm font-medium text-ink hover:bg-surface-subtle transition-colors"
+            >
+              <Avatar initials={initials} className="h-7 w-7 text-xs" />
+              <span className="hidden sm:inline">{user?.firstName ?? 'Account'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Below md the centre nav is hidden: show it as a scrollable strip. */}
+        <nav
+          className="flex gap-6 overflow-x-auto border-t border-border-subtle px-4 md:hidden"
+          aria-label="Main mobile"
+        >
+          {NAV_ITEMS.map((item) => {
+            const isActive = active === item.key;
+            return (
               <Link
                 key={item.key}
                 href={item.href}
-                className="flex items-start px-[12px] py-[14px] text-[14px] hover:text-[#33a7f5]"
+                aria-current={isActive ? 'page' : undefined}
+                className={cn(
+                  'shrink-0 border-b-2 py-3 text-sm font-medium',
+                  isActive ? 'border-brand text-ink' : 'border-transparent text-ink-muted',
+                )}
               >
                 {item.label}
               </Link>
-            ),
-          )}
+            );
+          })}
         </nav>
-
-        <div className="flex items-center justify-end gap-[12px] md:w-[216px]">
-          <NotificationsMenu />
-          <button
-            type="button"
-            aria-label="Search"
-            className="hidden size-[40px] items-center justify-center rounded-[12px] border border-[#e4e4e4] text-[#171918] hover:bg-[#f7f8f9] md:flex"
-          >
-            <SearchIcon className="size-5" />
-          </button>
-          <Link
-            href="/profile"
-            className="flex h-[40px] items-center gap-[8px] rounded-[12px] border border-[#e4e4e4] px-[12px] hover:bg-[#f7f8f9]"
-          >
-            <span className="flex size-[23px] items-center justify-center rounded-full bg-[#33a7f5] text-[11px] font-semibold text-white">
-              {initials}
-            </span>
-            <span className="max-w-[100px] truncate text-[14px]">{name}</span>
-          </Link>
-        </div>
       </header>
 
-      <main className="px-4 py-4 pb-[84px] md:px-[36px] md:py-[24px] md:pb-[24px]">{children}</main>
+      {fullBleed ? (
+        <main id="main-content" tabIndex={-1} className="animate-page-in outline-none">
+          {children}
+        </main>
+      ) : (
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto max-w-7xl animate-page-in px-4 py-6 outline-none sm:px-6 lg:px-8"
+        >
+          {children}
+        </main>
+      )}
 
-      <nav
-        className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-[#e4e4e4] bg-white py-2 md:hidden"
-        aria-label="Primary mobile"
-      >
-        {NAV_ITEMS.map((item) => (
-          <Link
-            key={item.key}
-            href={item.href}
-            aria-current={active === item.key ? 'page' : undefined}
-            className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] ${
-              active === item.key ? 'text-[#33a7f5]' : 'text-[#555653]'
-            }`}
-          >
-            <NavIcon navKey={item.key} className="size-5" />
-            {item.label}
-          </Link>
-        ))}
-      </nav>
+      {dialog === 'account' && (
+        <AccountDetailsDialog
+          accessToken={accessToken}
+          onClose={() => setDialog(null)}
+          onLogOut={() => setDialog('sign-out')}
+        />
+      )}
+      {dialog === 'sign-out' && <SignOutDialog onClose={() => setDialog(null)} />}
     </div>
   );
 }
