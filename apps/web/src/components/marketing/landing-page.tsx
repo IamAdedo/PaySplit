@@ -19,8 +19,6 @@ const ArrowRight = () => (
   </svg>
 );
 
-const SUPPORT_EMAIL: string | undefined = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || undefined;
-
 const FEATURES = [
   {
     title: 'Split rules',
@@ -151,24 +149,6 @@ export function LandingPage() {
           className="flex flex-col gap-3 border-t border-white/10 px-5 py-8 text-sm text-white/60 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12"
         >
           <p>© {new Date().getFullYear()} PaySplit. All rights reserved.</p>
-          {SUPPORT_EMAIL ? (
-            <p>
-              Questions? Contact us at{' '}
-              <a
-                href={`mailto:${SUPPORT_EMAIL}`}
-                className="font-medium text-white underline underline-offset-4 hover:text-white/80"
-              >
-                {SUPPORT_EMAIL}
-              </a>
-            </p>
-          ) : (
-            <Link
-              href="/signup"
-              className="font-medium text-white underline underline-offset-4 hover:text-white/80"
-            >
-              Create your PaySplit account
-            </Link>
-          )}
         </footer>
       </div>
     </div>
