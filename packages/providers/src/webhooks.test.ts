@@ -8,8 +8,8 @@ import {
   verifyPaystackWebhook,
 } from './index';
 
-const SECRET = 'whsec_test_webhook_secret';
-const LEGACY_KEY = 'legacy-account-key-for-tests';
+const SECRET = 'whsec_test-webhook-secret';
+const LEGACY_KEY = 'test-legacy-account-key';
 const BODY = JSON.stringify({ event: 'transfer.success', data: { reference: 'ref-1' } });
 const NOW = 1_800_000_000;
 
