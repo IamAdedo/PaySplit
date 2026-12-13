@@ -55,10 +55,11 @@ describe('VerifyEmailPage', () => {
     expect(screen.getByRole('button', { name: 'Go to Sign up' })).toBeInTheDocument();
   });
 
-  it('shows the email the code was sent to', () => {
+  it('shows the email the code was sent to and points at the spam folder', () => {
     tokenStorage.setPendingSignup({ email: 'sola@example.test', firstName: 'Sola' });
     renderPage();
     expect(screen.getByText('sola@example.test')).toBeInTheDocument();
+    expect(screen.getByText(/check your spam or junk folder/i)).toBeInTheDocument();
   });
 
   it('asks for all six digits', async () => {

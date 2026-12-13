@@ -107,6 +107,9 @@ export function VerifyEmailPage() {
         <p className="mt-1.5 text-sm text-ink-muted">
           We&apos;ve sent a code to <span className="font-medium text-ink-label">{email}</span>
         </p>
+        <p className="mt-2 text-xs text-ink-muted">
+          Can&apos;t find it? Check your spam or junk folder, then mark it as not spam.
+        </p>
       </div>
 
       <form onSubmit={handleVerify} className="mt-6 space-y-5">
