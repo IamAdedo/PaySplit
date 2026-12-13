@@ -10,10 +10,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
-    "@paysplit/config": "workspace:*"
+    "@paysplit/config": "*"
   },
   "dependencies": {
-    "@paysplit/providers": "workspace:*",
+    "@paysplit/providers": "*",
     "fastify": "^5.12.8"
   }
 }

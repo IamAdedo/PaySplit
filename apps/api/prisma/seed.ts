@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { FieldEncryption, generateTotpSecret, totpCode } from '@paysplit/shared';
-import { argon2id, hash } from 'argon2';
+import { Algorithm, hash } from '@node-rs/argon2';
 
 try {
   process.loadEnvFile();
@@ -37,13 +37,13 @@ async function main(): Promise<void> {
     where: { email: DEMO_ADMIN.email },
     update: {
       role: 'admin',
-      passwordHash: await hash(DEMO_ADMIN.password, { type: argon2id }),
+      passwordHash: await hash(DEMO_ADMIN.password, { algorithm: Algorithm.Argon2id }),
       mfaSecretEnc: encryption.encrypt(totpSecret),
     },
     create: {
       email: DEMO_ADMIN.email,
       role: 'admin',
-      passwordHash: await hash(DEMO_ADMIN.password, { type: argon2id }),
+      passwordHash: await hash(DEMO_ADMIN.password, { algorithm: Algorithm.Argon2id }),
       mfaSecretEnc: encryption.encrypt(totpSecret),
     },
   });
@@ -54,7 +54,7 @@ async function main(): Promise<void> {
     create: {
       email: DEMO_USER.email,
       phone: DEMO_USER.phone,
-      passwordHash: await hash(DEMO_USER.password, { type: argon2id }),
+      passwordHash: await hash(DEMO_USER.password, { algorithm: Algorithm.Argon2id }),
       status: 'active',
       kycStatus: 'verified',
       legalName: 'SALARIED SOLA',

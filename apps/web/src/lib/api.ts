@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '/api/v1';
 
 export type AuthTokens = {
   accessToken: string;
@@ -62,6 +62,15 @@ function extractMessage(payload: unknown): string | undefined {
   return undefined;
 }
 
+function parseJsonSafe(text: string): unknown {
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return { message: text };
+  }
+}
+
 async function request<T>(
   path: string,
   options: {
@@ -83,7 +92,7 @@ async function request<T>(
   });
 
   const text = await response.text();
-  const payload: unknown = text ? JSON.parse(text) : undefined;
+  const payload = parseJsonSafe(text);
 
   if (!response.ok) {
     throw new ApiError(
@@ -102,8 +111,7 @@ async function requestText(path: string, options: { accessToken?: string } = {})
   if (!response.ok) {
     throw new ApiError(
       response.status,
-      extractMessage(text ? JSON.parse(text) : undefined) ??
-        `Request failed with status ${response.status}`,
+      extractMessage(parseJsonSafe(text)) ?? `Request failed with status ${response.status}`,
     );
   }
   return text;

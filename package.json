@@ -3,27 +3,26 @@
   "version": "0.0.0",
   "private": true,
   "description": "PaySplit monorepo - salary splitting with a double-entry ledger",
-  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "pnpm -r --if-present build",
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=packages/shared && npm run build --workspace=apps/web",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "typecheck": "pnpm build && pnpm -r --if-present typecheck",
+    "typecheck": "npm run build --workspace=packages/shared && npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "scan:secrets": "node scripts/scan-secrets.mjs",
-    "load:smoke": "node scripts/run-load-smoke.mjs",
-    "prepare": "husky"
+    "load:smoke": "node scripts/run-load-smoke.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
-    "@paysplit/config": "workspace:*",
+    "@paysplit/config": "*",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "^3.0.0",
     "eslint": "^9.0.0",
@@ -39,10 +38,11 @@
     "vitest": "^3.0.0"
   },
   "lint-staged": {
-    "*.{ts,tsx}": [
-      "eslint --fix",
-      "prettier --write"
-    ],
+    "*.{ts,tsx}": ["eslint --fix", "prettier --write"],
     "*.{js,mjs,cjs,json,md,yml,yaml,css}": "prettier --write"
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

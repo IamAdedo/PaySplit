@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
-    "@paysplit/config": "workspace:*"
+    "@paysplit/config": "*"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -35,6 +35,11 @@ function redisConnection(): { host: string; port: number; password?: string; db?
 
 /** Starts the BullMQ worker and the repeatable scheduler/executor/retry jobs. */
 export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void>> {
+  if (!process.env.REDIS_URL) {
+    console.warn('[AI Studio] REDIS_URL not set — worker running without BullMQ/Redis');
+    return async () => undefined;
+  }
+
   const connection = redisConnection();
   const queue = new Queue(CYCLE_QUEUE, { connection });
 

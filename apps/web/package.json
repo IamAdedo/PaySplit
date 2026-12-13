@@ -4,15 +4,15 @@
   "private": true,
   "description": "Next.js (App Router) web application and admin console",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts"
   },
   "devDependencies": {
-    "@paysplit/config": "workspace:*",
+    "@paysplit/config": "*",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
@@ -31,7 +31,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^7.0.12",
-    "@paysplit/shared": "workspace:*",
+    "@paysplit/shared": "*",
     "@tanstack/react-query": "^5.108.6",
     "next": "^16.5.1",
     "react": "^19.3.1",
