@@ -125,8 +125,18 @@ Ported from the reference (design system + auth shell), see section 6.
     `PAYSTACK_WEBHOOK_SIGNING_SECRET`, `MONO_WEBHOOK_SECRET`, provider mode/URLs,
     `SMTP_*`, `EMAIL_FROM`.
   - Web (build-time): `NEXT_PUBLIC_API_URL=/api/v1`.
-- The BullMQ worker cannot run on Vercel: host it on Railway/Render. Migrations
-  run outside Vercel: `pnpm --filter @paysplit/api db:deploy`.
+- The BullMQ worker cannot run on Vercel: host it on Railway/Render.
+- **Migrations**: production Vercel builds of the API run `prisma migrate deploy`
+  automatically (`apps/api/scripts/migrate-on-build.mjs`, decision logic in
+  `apps/api/src/migrate-policy.ts`). It only runs when `VERCEL_ENV=production` and
+  a database URL (or integration alias) is set; set `SKIP_DB_MIGRATE=1` to opt
+  out. Other environments and CI never migrate. A fresh database previously
+  failed every request with `The table public.users does not exist` (P2021).
+  Manual fallback: `pnpm --filter @paysplit/api db:deploy` with the unpooled URL.
+- **pnpm**: the lockfile is written by pnpm 12.26.0 (multi-document format);
+  pnpm 10 reports `ERR_PNPM_BROKEN_LOCKFILE`. The root `packageManager` field
+  pins it. Web component tests need the workspace packages built first
+  (`pnpm typecheck` does this) and now run in CI.
 
 ## 5. Test suites & commands
 

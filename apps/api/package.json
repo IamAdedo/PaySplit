@@ -6,7 +6,7 @@
   "main": "dist/main.js",
   "types": "dist/main.d.ts",
   "scripts": {
-    "build": "prisma generate && tsc -p tsconfig.json && node scripts/materialize-deps.mjs",
+    "build": "prisma generate && tsc -p tsconfig.json && node scripts/migrate-on-build.mjs && node scripts/materialize-deps.mjs",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "postinstall": "prisma generate",
