@@ -52,7 +52,7 @@ packages/
   providers/      Adapter interfaces + HTTP/SMTP/Dojah implementations
   config/         Shared TypeScript, ESLint and Prettier config
 infra/            docker-compose (PostgreSQL 16, Redis 7)
-docs/             PRDs, AGENTS.md, TOOL_CHOICES.md, TECHNICAL_QA.md, HANDOFF.md, runbooks, OpenAPI
+docs/             TOOL_CHOICES.md, OpenAPI
 ```
 
 ## Prerequisites
