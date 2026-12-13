@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Algorithm, hash, verify } from '@node-rs/argon2';
+import { argon2id, hash, verify } from 'argon2';
 
 /** Argon2id password hashing (PRD S1). */
 @Injectable()
 export class PasswordService {
   hash(password: string): Promise<string> {
-    return hash(password, { algorithm: Algorithm.Argon2id });
+    return hash(password, { type: argon2id });
   }
 
   verify(passwordHash: string, password: string): Promise<boolean> {

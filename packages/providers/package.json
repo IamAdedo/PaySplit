@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
-    "@paysplit/config": "*",
+    "@paysplit/config": "workspace:*",
     "@types/nodemailer": "^8.0.2"
   },
   "dependencies": {

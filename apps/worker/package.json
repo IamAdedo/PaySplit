@@ -12,14 +12,14 @@
     "test:int": "vitest run --config vitest.integration.config.ts"
   },
   "devDependencies": {
-    "@paysplit/config": "*",
+    "@paysplit/config": "workspace:*",
     "@types/pg": "^8.23.1",
     "prisma": "7.10.1"
   },
   "dependencies": {
-    "@paysplit/ledger": "*",
-    "@paysplit/providers": "*",
-    "@paysplit/shared": "*",
+    "@paysplit/ledger": "workspace:*",
+    "@paysplit/providers": "workspace:*",
+    "@paysplit/shared": "workspace:*",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bullmq": "^6.7.13",

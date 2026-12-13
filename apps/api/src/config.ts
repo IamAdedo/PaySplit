@@ -29,9 +29,20 @@ const PRODUCTION_REQUIRED = [
   'REDIS_URL',
 ] as const;
 
+function resolveEnvWithVercelDefaults(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const resolved = withEnvAliases(source);
+  if (!resolved.APP_ORIGIN && resolved.VERCEL) {
+    const host = resolved.VERCEL_PROJECT_PRODUCTION_URL ?? resolved.VERCEL_URL;
+    if (host) {
+      resolved.APP_ORIGIN = host.startsWith('http') ? host : `https://${host}`;
+    }
+  }
+  return resolved;
+}
+
 /** Validates the environment, refusing to boot on bad or missing values. */
 export function validateEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const resolved = withEnvAliases(source);
+  const resolved = resolveEnvWithVercelDefaults(source);
   const parsed = envSchema.safeParse(resolved);
   if (!parsed.success) {
     const details = parsed.error.issues

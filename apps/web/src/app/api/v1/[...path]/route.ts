@@ -488,7 +488,18 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
     return NextResponse.json({ data: { requested: true } });
   }
 
-  if (method === 'POST' && (route === '/auth/reset-password' || route === '/auth/logout')) {
+  if (method === 'POST' && route === '/auth/reset-password') {
+    const body = await readBody(req);
+    const email = String(body.email ?? '').trim().toLowerCase();
+    const password = String(body.password ?? '');
+    const user = [...state.users.values()].find((u) => u.email.toLowerCase() === email);
+    if (user && password) {
+      user.password = password;
+    }
+    return new NextResponse(null, { status: 204 });
+  }
+
+  if (method === 'POST' && route === '/auth/logout') {
     return new NextResponse(null, { status: 204 });
   }
 
@@ -521,34 +532,52 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
       });
     }
     if (method === 'GET' && route === '/admin/cycles') {
-      return NextResponse.json({
-        data: state.cycles.map((c) => ({
+      const status = req.nextUrl.searchParams.get('status');
+      const items = state.cycles
+        .filter((c) => !status || c.status === status)
+        .map((c) => ({
           ...c,
           userEmail: state.users.get(c.userId)?.email ?? 'demo@paysplit.test',
           payouts: c.payouts.map((p) => p.id),
-        })),
-      });
+        }));
+      return NextResponse.json({ data: items });
+    }
+    if (method === 'POST' && route.startsWith('/admin/cycles/') && route.endsWith('/resume')) {
+      const cyc = state.cycles.find((c) => c.id === path[2]);
+      if (cyc) cyc.status = 'completed';
+      return NextResponse.json({ data: { id: path[2], status: cyc?.status ?? 'completed' } });
     }
     if (method === 'GET' && route === '/admin/payouts') {
-      const payouts = state.cycles.flatMap((c) =>
-        c.payouts.map((p) => ({
-          id: p.id,
-          cycleId: c.id,
-          destinationId: c.lines[0]?.destinationId ?? 'b-mother',
-          reference: p.reference,
-          amountKobo: p.amountKobo,
-          feeKobo: 5000,
-          status: p.status,
-          providerRef: p.reference,
-          firstAttemptAt: c.createdAt,
-          attempts: 1,
-          createdAt: c.createdAt,
-        })),
-      );
+      const status = req.nextUrl.searchParams.get('status');
+      const payouts = state.cycles
+        .flatMap((c) =>
+          c.payouts.map((p) => ({
+            id: p.id,
+            cycleId: c.id,
+            destinationId: c.lines[0]?.destinationId ?? 'b-mother',
+            reference: p.reference,
+            amountKobo: p.amountKobo,
+            feeKobo: 5000,
+            status: p.status,
+            providerRef: p.reference,
+            firstAttemptAt: c.createdAt,
+            attempts: 1,
+            createdAt: c.createdAt,
+          })),
+        )
+        .filter((p) => !status || p.status === status);
       return NextResponse.json({ data: payouts });
+    }
+    if (method === 'POST' && route.startsWith('/admin/payouts/') && route.endsWith('/retry')) {
+      return NextResponse.json({
+        data: { id: path[2], status: 'success', reference: uid('PAY') },
+      });
     }
     if (method === 'GET' && route === '/admin/reconciliation') {
       return NextResponse.json({ data: [] });
+    }
+    if (method === 'POST' && route.startsWith('/admin/reconciliation/') && route.endsWith('/resolve')) {
+      return NextResponse.json({ data: { id: path[2], resolvedAuditId: uid('aud') } });
     }
     if (method === 'GET' && route === '/admin/kill-switch') {
       return NextResponse.json({ data: { enabled: state.killSwitch } });
@@ -900,6 +929,21 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
     return NextResponse.json({ data: { ...created, requiresConfirmation: false } });
   }
 
+  if (method === 'POST' && route.startsWith('/destinations/') && route.endsWith('/confirm')) {
+    const list = state.destinations.get(user.id) ?? [];
+    const dest = list.find((d) => d.id === path[1]);
+    if (!dest) return NextResponse.json({ message: 'Destination not found' }, { status: 404 });
+    dest.confirmedAt = new Date().toISOString();
+    return NextResponse.json({ data: dest });
+  }
+
+  if (method === 'DELETE' && route.startsWith('/destinations/') && path.length === 2) {
+    const list = state.destinations.get(user.id) ?? [];
+    const idx = list.findIndex((d) => d.id === path[1]);
+    if (idx >= 0) list.splice(idx, 1);
+    return new NextResponse(null, { status: 204 });
+  }
+
   if (method === 'GET' && route === '/plan') {
     return NextResponse.json({
       data: {
@@ -916,16 +960,51 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
     });
   }
 
+  if (method === 'PUT' && route === '/plan') {
+    return NextResponse.json({ data: { id: 'plan-1', version: 1, status: 'draft' } });
+  }
+
+  if (method === 'POST' && route === '/plan/activate') {
+    return NextResponse.json({ data: { id: 'plan-1', status: 'active' } });
+  }
+
   if (method === 'POST' && route === '/plan/preview') {
     const body = await readBody(req);
     const incomeKobo = Number(body.incomeKobo ?? 0);
+    const keepMinimumKobo = Number(body.keepMinimumKobo ?? 0);
+    const rules = Array.isArray(body.rules)
+      ? (body.rules as Array<{
+          destinationId: string;
+          kind: 'percent' | 'fixed';
+          value: number;
+          onShortfall: 'reduce' | 'skip';
+        }>)
+      : [];
+    let available = Math.max(0, incomeKobo - keepMinimumKobo);
+    let totalPayoutKobo = 0;
+    const lines = rules.map((r, idx) => {
+      const desiredKobo =
+        r.kind === 'percent' ? Math.round((incomeKobo * r.value) / 10_000) : r.value;
+      const payoutKobo =
+        available >= desiredKobo ? desiredKobo : r.onShortfall === 'skip' ? 0 : available;
+      available -= payoutKobo;
+      totalPayoutKobo += payoutKobo;
+      return {
+        ruleId: `preview-${idx}`,
+        destinationId: r.destinationId,
+        desiredKobo,
+        payoutKobo,
+        feeKobo: 0,
+        status: payoutKobo === 0 ? 'skipped' : payoutKobo < desiredKobo ? 'reduced' : 'full',
+      };
+    });
     return NextResponse.json({
       data: {
-        lines: [],
-        totalPayoutKobo: 0,
+        lines,
+        totalPayoutKobo,
         totalFeesKobo: 0,
-        totalDebitKobo: 0,
-        remainderKobo: incomeKobo,
+        totalDebitKobo: totalPayoutKobo,
+        remainderKobo: Math.max(0, incomeKobo - totalPayoutKobo),
       },
     });
   }
@@ -939,7 +1018,7 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
     return NextResponse.json({ data: { items, nextCursor: null } });
   }
 
-  if (method === 'GET' && route === '/transactions/export.csv') {
+  if (method === 'GET' && (route === '/transactions/export.csv' || route === '/ledger/export.csv')) {
     const rows = state.transactions
       .filter((t) => t.userId === user.id)
       .map((t) => `${t.createdAt},${t.type},${t.reference ?? ''},${t.amountKobo},${t.status}`);
@@ -971,6 +1050,33 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
     const cyc = state.cycles.find((c) => c.id === path[1] && c.userId === user.id);
     if (!cyc) return NextResponse.json({ message: 'Cycle not found' }, { status: 404 });
     return NextResponse.json({ data: cyc });
+  }
+
+  if (method === 'POST' && route === '/cycles/skip') {
+    const nowIso = new Date().toISOString();
+    const skipped: CycleRow = {
+      id: uid('cyc'),
+      userId: user.id,
+      period: nowIso.slice(0, 10),
+      status: 'skipped',
+      incomeKobo: 0,
+      totalDebitKobo: 0,
+      executeAt: null,
+      completedAt: nowIso,
+      createdAt: nowIso,
+      lines: [],
+      debits: [],
+      payouts: [],
+    };
+    state.cycles.unshift(skipped);
+    return NextResponse.json({ data: { id: skipped.id, status: skipped.status } });
+  }
+
+  if (method === 'POST' && route.startsWith('/cycles/') && route.endsWith('/cancel')) {
+    const cyc = state.cycles.find((c) => c.id === path[1] && c.userId === user.id);
+    if (!cyc) return NextResponse.json({ message: 'Cycle not found' }, { status: 404 });
+    cyc.status = 'cancelled';
+    return NextResponse.json({ data: { id: cyc.id, status: cyc.status } });
   }
 
   if (method === 'POST' && route === '/cycles/run-now') {
