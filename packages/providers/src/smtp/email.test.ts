@@ -28,7 +28,21 @@ describe('SmtpEmailProvider', () => {
       subject: 'Hello',
       html: '<p>Hello</p>',
       text: 'Hello',
+      headers: { 'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All' },
     });
+  });
+
+  it('adds Reply-To when configured', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const transport = {
+      sendMail: async (options: Record<string, unknown>) => {
+        sent.push(options);
+        return { messageId: 'm' };
+      },
+    } as unknown as Transporter;
+    const provider = new SmtpEmailProvider({ from: 'a@b.test', replyTo: 'help@b.test', transport });
+    await provider.send({ to: 'c@d.test', subject: 's', html: 'h' });
+    expect(sent[0]!.replyTo).toBe('help@b.test');
   });
 
   it('tolerates a missing message id', async () => {

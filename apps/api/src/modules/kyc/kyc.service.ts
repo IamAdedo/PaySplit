@@ -1,6 +1,13 @@
 import { createHmac } from 'node:crypto';
 
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ProviderError } from '@paysplit/providers';
 import type { LivenessCapableVerificationProvider } from '@paysplit/providers';
 import type { KycLivenessInput, KycVerifyInput } from '@paysplit/shared';
 
@@ -36,11 +43,13 @@ export class KycService {
     userId: string,
     input: KycVerifyInput,
   ): Promise<{ reference: string; status: string; nextStep?: 'liveness' }> {
-    const result = await this.verification.startKyc({
-      userId,
-      identifierType: input.identifierType,
-      identifier: input.identifier,
-    });
+    const result = await this.providerCall(() =>
+      this.verification.startKyc({
+        userId,
+        identifierType: input.identifierType,
+        identifier: input.identifier,
+      }),
+    );
     const identifierHash = this.hashIdentifier(input.identifier);
 
     if (result.status === 'rejected') {
@@ -101,7 +110,17 @@ export class KycService {
       throw new BadRequestException(`verification is in state ${verification.status}`);
     }
 
-    const liveness = await this.verification.startLiveness({ reference: input.reference });
+    const liveness = await this.providerCall(() =>
+      this.verification.startLiveness({ reference: input.reference }),
+    );
+    if (liveness.status === 'pending' || liveness.status === 'in_review') {
+      // The provider finishes liveness asynchronously (signed webhook).
+      await this.prisma.verification.update({
+        where: { id: verification.id },
+        data: { livenessStatus: liveness.status },
+      });
+      return { kycStatus: 'in_review', status: 'in_review' };
+    }
     const approved = liveness.status === 'approved';
     const status = approved ? 'approved' : 'rejected';
 
@@ -138,6 +157,20 @@ export class KycService {
           }
         : null,
     };
+  }
+
+  /** Provider outages are a 503 the user can retry, never an opaque 500. */
+  private async providerCall<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof ProviderError) {
+        throw new ServiceUnavailableException(
+          'Identity verification is temporarily unavailable. Please try again shortly.',
+        );
+      }
+      throw error;
+    }
   }
 
   private hashIdentifier(value: string): string {

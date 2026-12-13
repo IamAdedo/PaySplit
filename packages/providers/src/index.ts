@@ -1,3 +1,4 @@
+export * from './dojah/verification';
 export * from './http/bank-data';
 export * from './http/kyc';
 export * from './http/notifications';

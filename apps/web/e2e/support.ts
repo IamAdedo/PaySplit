@@ -26,7 +26,7 @@ export async function onboard(page: Page, request: APIRequestContext): Promise<{
     .filter((message) => message.channel === 'email' && message.to === email)
     .at(-1);
   expect(emailMessage).toBeTruthy();
-  const code = /(\d{6})/.exec(emailMessage!.body)?.[1];
+  const code = /(?:>|^)(\d{6})(?:<|$)/m.exec(emailMessage!.body)?.[1];
   expect(code).toBeTruthy();
 
   await page.getByLabel('Verification code digit 1').click();
@@ -96,7 +96,7 @@ async function seedStepUp(page: Page, request: APIRequestContext, email: string)
   const emailMessage = messages.data
     .filter((message) => message.channel === 'email' && message.to === email)
     .at(-1);
-  const code = /(\d{6})/.exec(emailMessage?.body ?? '')?.[1];
+  const code = /(?:>|^)(\d{6})(?:<|$)/m.exec(emailMessage?.body ?? '')?.[1];
 
   const verified = await request.post(`${API_URL}/auth/step-up/verify`, {
     headers,

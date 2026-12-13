@@ -20,18 +20,18 @@ type TemplateDefinition = { emailSubject: string; emailBody: string; smsBody: st
 
 const TEMPLATES: Record<NotificationTemplate, TemplateDefinition> = {
   otp_signup: {
-    emailSubject: 'Verify your PaySplit account',
-    emailBody: 'Your verification code is {code}. It expires in 10 minutes.',
-    smsBody: 'PaySplit code: {code}. Expires in 10 minutes.',
+    emailSubject: 'Confirm your PaySplit email',
+    emailBody: 'Your verification code is {code}. It expires in {minutes} minutes.',
+    smsBody: 'PaySplit code: {code}. Expires in {minutes} minutes.',
   },
   otp_reset: {
     emailSubject: 'Reset your PaySplit password',
-    emailBody: 'Use code {code} to reset your password. It expires in 10 minutes.',
+    emailBody: 'Use code {code} to reset your password. It expires in {minutes} minutes.',
     smsBody: 'PaySplit reset code: {code}.',
   },
   otp_step_up: {
     emailSubject: 'Confirm it is you',
-    emailBody: 'Use code {code} to confirm this change. It expires in 10 minutes.',
+    emailBody: 'Use code {code} to confirm this change. It expires in {minutes} minutes.',
     smsBody: 'PaySplit confirmation code: {code}.',
   },
   cycle_upcoming: {
@@ -72,8 +72,14 @@ const TEMPLATES: Record<NotificationTemplate, TemplateDefinition> = {
   },
 };
 
+/** Minutes a one-time code stays valid when the caller does not say otherwise. */
+export const DEFAULT_OTP_MINUTES = 10;
+
 function fill(template: string, data: NotificationData): string {
-  return template.replace(/\{(\w+)\}/g, (_match, key: string) => String(data[key] ?? ''));
+  const values = { minutes: DEFAULT_OTP_MINUTES, ...data };
+  return template.replace(/\{(\w+)\}/g, (_match, key: string) =>
+    String((values as NotificationData)[key] ?? ''),
+  );
 }
 
 /** Renders a notification template for one delivery channel. */

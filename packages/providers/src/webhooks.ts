@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 /** Default allowed clock skew for timestamped webhook signatures. */
 export const WEBHOOK_TOLERANCE_SECONDS = 300;
@@ -12,13 +12,18 @@ export function paystackLegacySignature(rawBody: string | Buffer, secret: string
   return hmacSha512Hex(secret, rawBody);
 }
 
-/** New `Paystack-Signature`: `<timestamp>.<HMAC-SHA512 of "<timestamp>.<body>">`. */
+/**
+ * New `Paystack-Signature` header: `t=<unix>,v1=<keyId>:<HMAC-SHA512 hex of
+ * "<unix>.<body>">`, keyed with the whole `whsec_` signing secret.
+ */
 export function paystackTimestampedSignature(
   rawBody: string | Buffer,
   secret: string,
   timestampSeconds: number,
+  keyId = 'whk_test',
 ): string {
-  return `${timestampSeconds}.${hmacSha512Hex(secret, `${timestampSeconds}.${rawBody.toString()}`)}`;
+  const digest = hmacSha512Hex(secret, `${timestampSeconds}.${rawBody.toString()}`);
+  return `t=${timestampSeconds},v1=${keyId}:${digest}`;
 }
 
 function constantTimeEquals(a: Buffer, b: Buffer): boolean {
@@ -44,8 +49,11 @@ export function timingSafeEqualHex(a: string, b: string): boolean {
 
 export type PaystackWebhookVerification = {
   rawBody: string | Buffer;
+  /** Webhook signing secret (`whsec_...`) used for `Paystack-Signature`. */
   secret: string;
-  /** `Paystack-Signature` header (timestamped), preferred when present. */
+  /** Account secret key (`sk_...`) used only for the deprecated legacy header. */
+  legacySecret?: string;
+  /** `Paystack-Signature` header (`t=<unix>,v1=<keyId>:<hex>`). */
   signature?: string;
   /** Deprecated `X-Paystack-Signature` header. */
   legacySignature?: string;
@@ -53,42 +61,47 @@ export type PaystackWebhookVerification = {
   nowSeconds?: number;
 };
 
+function verifyTimestamped(input: PaystackWebhookVerification, header: string): boolean {
+  let timestampPart: string | undefined;
+  const candidates: string[] = [];
+  for (const part of header.split(',')) {
+    const separator = part.indexOf('=');
+    const key = part.slice(0, separator).trim();
+    const value = part.slice(separator + 1).trim();
+    if (key === 't') {
+      timestampPart = value;
+    } else if (key === 'v1') {
+      candidates.push(value.slice(value.lastIndexOf(':') + 1));
+    }
+  }
+  if (timestampPart === undefined || !/^\d+$/.test(timestampPart) || candidates.length === 0) {
+    return false;
+  }
+  const tolerance = input.toleranceSeconds ?? WEBHOOK_TOLERANCE_SECONDS;
+  const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+  if (Math.abs(now - Number(timestampPart)) > tolerance) {
+    return false;
+  }
+  const expected = hmacSha512Hex(input.secret, `${timestampPart}.${input.rawBody.toString()}`);
+  return candidates.some((candidate) => timingSafeEqualHex(candidate, expected));
+}
+
 /**
- * Verifies a Paystack webhook: prefers the timestamped signature (with a
- * 300-second tolerance by default) and falls back to the legacy header.
+ * Verifies a Paystack webhook. The timestamped `Paystack-Signature` is checked
+ * first (300-second tolerance by default; any `v1` value may match during a
+ * secret rotation). If it is absent or does not verify, the deprecated
+ * `X-Paystack-Signature` is accepted when the account secret key is configured.
  */
 export function verifyPaystackWebhook(input: PaystackWebhookVerification): boolean {
-  const rawBody = input.rawBody;
-
-  if (input.signature) {
-    const separator = input.signature.indexOf('.');
-    if (separator <= 0) {
-      return false;
-    }
-    const timestampPart = input.signature.slice(0, separator);
-    const signaturePart = input.signature.slice(separator + 1);
-    const timestamp = Number(timestampPart);
-    if (!Number.isInteger(timestamp)) {
-      return false;
-    }
-    const tolerance = input.toleranceSeconds ?? WEBHOOK_TOLERANCE_SECONDS;
-    const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
-    if (Math.abs(now - timestamp) > tolerance) {
-      return false;
-    }
-    return timingSafeEqualHex(
-      signaturePart,
-      hmacSha512Hex(input.secret, `${timestampPart}.${rawBody.toString()}`),
-    );
+  if (input.signature && verifyTimestamped(input, input.signature)) {
+    return true;
   }
-
-  if (input.legacySignature) {
+  if (input.legacySignature && input.legacySecret) {
     return timingSafeEqualHex(
       input.legacySignature,
-      paystackLegacySignature(rawBody, input.secret),
+      paystackLegacySignature(input.rawBody, input.legacySecret),
     );
   }
-
   return false;
 }
 
@@ -101,4 +114,31 @@ export function verifyMonoWebhook(input: { header?: string; secret: string }): b
     return false;
   }
   return constantTimeEquals(Buffer.from(input.header), Buffer.from(input.secret));
+}
+
+export type DojahWebhookVerification = {
+  rawBody: string | Buffer;
+  /** `x-dojah-signature`: hex HMAC-SHA256 of the raw body, keyed with the webhook secret. */
+  signature?: string;
+  /** `x-dojah-signature-v2`: hex SHA-256 of the API secret key (no body involved). */
+  signatureV2?: string;
+  /** Per-subscription webhook secret (Dojah dashboard > Developers > Webhooks). */
+  webhookSecret?: string;
+  /** App secret key, used only for the v2 header. */
+  secretKey?: string;
+};
+
+/** Verifies a Dojah webhook with either signature header (one is enough). */
+export function verifyDojahWebhook(input: DojahWebhookVerification): boolean {
+  if (input.signature && input.webhookSecret) {
+    const expected = createHmac('sha256', input.webhookSecret).update(input.rawBody).digest('hex');
+    if (timingSafeEqualHex(input.signature.trim(), expected)) {
+      return true;
+    }
+  }
+  if (input.signatureV2 && input.secretKey) {
+    const expected = createHash('sha256').update(input.secretKey).digest('hex');
+    return timingSafeEqualHex(input.signatureV2.trim(), expected);
+  }
+  return false;
 }

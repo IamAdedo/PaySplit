@@ -255,3 +255,9 @@ Still to finish (queue):
 Working tree clean (only untracked local `opencode.jsonc`, which is ignored by
 Prettier and must not be committed). Everything is pushed to `origin/main`;
 Vercel auto-deploys on each push to main.
+
+## Real-mode provider setup (Vercel env)
+
+- **Dojah (BVN/NIN + liveness)**: `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_WEBHOOK_SECRET`; optional `DOJAH_BASE_URL` (defaults to `https://sandbox.dojah.io`; use `https://api.dojah.io` only with live keys). Sandbox test values: BVN `22222222222`, NIN `70123456789`. Provider failures return 503, never a bare 500. Liveness is finished asynchronously: the Dojah widget result arrives at `POST /api/v1/webhooks/dojah` (`x-dojah-signature` = HMAC-SHA256 of the raw body with the webhook secret, or `x-dojah-signature-v2` = SHA-256 of the API secret key). The widget must be started with our verification reference as `metadata.reference`; the web widget embed is not built yet, so liveness stays `in_review` until it is.
+- **Paystack webhooks**: `POST /api/v1/webhooks/paystack`. `PAYSTACK_WEBHOOK_SIGNING_SECRET` (`whsec_...`) verifies `Paystack-Signature` (`t=<unix>,v1=<keyId>:<hex>`); `PAYSTACK_SECRET_KEY` is needed only for the deprecated `X-Paystack-Signature`. In production a missing secret returns 503 instead of falling back to a dev default (same for `DOJAH_WEBHOOK_SECRET`, `MONO_WEBHOOK_SECRET`).
+- **Email**: messages are branded HTML plus plain text (`renderEmail` in `packages/shared`), with `Auto-Submitted` headers and optional `EMAIL_REPLY_TO`. Inbox placement depends on a sending domain with SPF, DKIM and DMARC; Gmail SMTP from a free address will keep landing in spam.

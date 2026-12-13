@@ -317,6 +317,7 @@ describe('webhook delivery', () => {
       verifyPaystackWebhook({
         rawBody: delivery.body,
         secret: 'ps_secret',
+        legacySecret: 'ps_secret',
         signature: String(delivery.headers['paystack-signature']),
         legacySignature: String(delivery.headers['x-paystack-signature']),
       }),
@@ -325,6 +326,7 @@ describe('webhook delivery', () => {
       verifyPaystackWebhook({
         rawBody: `${delivery.body} `,
         secret: 'ps_secret',
+        legacySecret: 'ps_secret',
         legacySignature: String(delivery.headers['x-paystack-signature']),
       }),
     ).toBe(false);

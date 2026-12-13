@@ -239,6 +239,7 @@ export class HttpPaymentProvider implements PaymentProvider, VirtualAccountProvi
     const valid = verifyPaystackWebhook({
       rawBody: event.rawBody,
       secret: this.webhookSecret,
+      legacySecret: this.webhookSecret,
       signature: event.headers['paystack-signature'],
       legacySignature: event.headers['x-paystack-signature'],
     });

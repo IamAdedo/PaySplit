@@ -23,6 +23,18 @@ export class WebhooksController {
     };
   }
 
+  @Post('dojah')
+  @HttpCode(HttpStatus.OK)
+  async dojah(
+    @Req() request: RawBodyRequest,
+    @Headers('x-dojah-signature') signature?: string,
+    @Headers('x-dojah-signature-v2') signatureV2?: string,
+  ) {
+    return {
+      data: await this.webhooks.handleDojah({ rawBody: request.rawBody, signature, signatureV2 }),
+    };
+  }
+
   @Post('mono')
   @HttpCode(HttpStatus.OK)
   async mono(

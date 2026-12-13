@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { EmailProvider, SmsProvider } from '@paysplit/providers';
-import { renderNotification } from '@paysplit/shared';
+import { renderEmail, renderNotification } from '@paysplit/shared';
 import type { NotificationChannel, NotificationData, NotificationTemplate } from '@paysplit/shared';
 
 import { PrismaService } from '../../prisma.service';
+import { OTP_TTL_MS } from '../auth/auth.constants';
 import { EMAIL_PROVIDER, SMS_PROVIDER } from '../providers/providers.module';
 
 export type NotifyInput = {
@@ -29,11 +30,16 @@ export class NotificationsService {
 
   async notify(input: NotifyInput): Promise<void> {
     const channels = input.channels ?? ['email'];
-    const data = input.data ?? {};
+    const payloadData = input.data ?? {};
     const user = await this.prisma.user.findUnique({ where: { id: input.userId } });
     if (!user) {
       return;
     }
+    const data = {
+      name: user.firstName ?? undefined,
+      minutes: Math.round(OTP_TTL_MS / 60_000),
+      ...payloadData,
+    };
 
     for (const channel of channels) {
       // Phone is collected during profile setup, so SMS is skipped until it exists.
@@ -45,22 +51,19 @@ export class NotificationsService {
           userId: user.id,
           channel,
           template: input.template,
-          payload: data as Prisma.InputJsonValue,
+          payload: payloadData as Prisma.InputJsonValue,
           status: 'pending',
         },
       });
 
       try {
-        const rendered = renderNotification(input.template, channel, data);
         const result =
           channel === 'sms' && user.phone
-            ? await this.sms.send({ to: user.phone, message: rendered.body })
-            : await this.email.send({
-                to: user.email,
-                subject: rendered.subject ?? '',
-                html: rendered.body,
-                text: rendered.body,
-              });
+            ? await this.sms.send({
+                to: user.phone,
+                message: renderNotification(input.template, channel, data).body,
+              })
+            : await this.email.send({ to: user.email, ...renderEmail(input.template, data) });
         await this.prisma.notification.update({
           where: { id: notification.id },
           data: {

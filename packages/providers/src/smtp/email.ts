@@ -6,6 +6,7 @@ import type { DeliveryResult } from '../types';
 
 export type SmtpEmailProviderOptions = {
   from: string;
+  replyTo?: string;
   transport?: Transporter;
   host?: string;
   port?: number;
@@ -21,9 +22,11 @@ export type SmtpEmailProviderOptions = {
 export class SmtpEmailProvider implements EmailProvider {
   private readonly transport: Transporter;
   private readonly from: string;
+  private readonly replyTo: string | undefined;
 
   constructor(options: SmtpEmailProviderOptions) {
     this.from = options.from;
+    this.replyTo = options.replyTo;
     this.transport =
       options.transport ??
       createTransport({
@@ -48,6 +51,9 @@ export class SmtpEmailProvider implements EmailProvider {
       subject: input.subject,
       html: input.html,
       text: input.text,
+      ...(this.replyTo ? { replyTo: this.replyTo } : {}),
+      // Marks the message as machine-generated so auto-responders stay quiet.
+      headers: { 'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All' },
     });
     return { providerRef: String(info.messageId ?? ''), status: 'sent' };
   }

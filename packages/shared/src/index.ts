@@ -4,6 +4,7 @@ export * from './banking';
 export * from './bps';
 export * from './detection';
 export * from './errors';
+export * from './email';
 export * from './encryption';
 export * from './kyc';
 export * from './llm-detection';

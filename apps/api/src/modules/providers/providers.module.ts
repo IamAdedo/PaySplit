@@ -1,5 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import {
+  DOJAH_SANDBOX_URL,
+  DojahVerificationProvider,
   HttpBankDataProvider,
   HttpEmailProvider,
   HttpKycProvider,
@@ -41,8 +43,18 @@ function fakeProviderUrl(): string {
     },
     {
       provide: VERIFICATION_PROVIDER,
-      useFactory: (): LivenessCapableVerificationProvider =>
-        new HttpVerificationProvider({ baseUrl: fakeProviderUrl() }),
+      useFactory: (): LivenessCapableVerificationProvider => {
+        if ((process.env.PROVIDER_MODE ?? 'fake') === 'fake') {
+          return new HttpVerificationProvider({ baseUrl: fakeProviderUrl() });
+        }
+        // Real mode talks to Dojah (sandbox unless DOJAH_BASE_URL says otherwise).
+        return new DojahVerificationProvider({
+          baseUrl: process.env.DOJAH_BASE_URL ?? DOJAH_SANDBOX_URL,
+          appId: process.env.DOJAH_APP_ID ?? '',
+          secretKey: process.env.DOJAH_SECRET_KEY,
+          webhookSecret: process.env.DOJAH_WEBHOOK_SECRET,
+        });
+      },
     },
     {
       provide: PAYMENT_PROVIDER,
@@ -64,6 +76,7 @@ function fakeProviderUrl(): string {
         }
         return new SmtpEmailProvider({
           from: process.env.EMAIL_FROM ?? 'no-reply@paysplit.test',
+          replyTo: process.env.EMAIL_REPLY_TO,
           host: process.env.SMTP_HOST ?? 'smtp.gmail.com',
           port: Number(process.env.SMTP_PORT ?? 465),
           secure: (process.env.SMTP_SECURE ?? 'true') === 'true',
