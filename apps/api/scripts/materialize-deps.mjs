@@ -1,16 +1,29 @@
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 
 /**
- * On Vercel pnpm monorepo builds (services with `root: "apps/api"`), runtime
- * packages in `apps/api/node_modules` are symlinks into `<repo>/node_modules/.pnpm`
- * or hoisted outside `apps/api`. When Vercel packages `apps/api` into `/var/task`,
- * external symlinks/hoisted modules can be omitted, causing `Cannot find module '@nestjs/common'`.
+ * On Vercel pnpm monorepo builds (services with `root: "apps/api"`), Vercel's
+ * NestJS service packager places `apps/api/dist/*` directly at `/var/task/*`
+ * without `apps/api/node_modules` or `<repo>/node_modules/.pnpm`, causing
+ * `Cannot find module '@nestjs/common'` in `/var/task/app.module.js`.
  *
- * When running inside Vercel (`process.env.VERCEL`), materialize every production
- * dependency of `@paysplit/api` (plus Prisma's generated `.prisma` client) as
- * real dereferenced directories inside `apps/api/node_modules`.
+ * When running inside Vercel (`process.env.VERCEL`) or with `--force`:
+ * 1. Materialize dereferenced production packages into `apps/api/node_modules`.
+ * 2. Bundle `apps/api/dist/index.js` into a self-contained CJS artifact (with
+ *    `.prisma/client` resolved and `argon2/prebuilds` copied into `dist/prebuilds`)
+ *    and point `dist/main.js` at `./index.js` so `/var/task/` needs zero external JS
+ *    packages at runtime.
  */
 const FORCE = process.argv.includes('--force');
 if (!process.env.VERCEL && !FORCE) {
@@ -18,6 +31,7 @@ if (!process.env.VERCEL && !FORCE) {
 }
 
 const apiDir = resolve(import.meta.dirname, '..');
+const distDir = join(apiDir, 'dist');
 const targetNodeModules = join(apiDir, 'node_modules');
 const rootPkg = JSON.parse(readFileSync(join(apiDir, 'package.json'), 'utf8'));
 
@@ -148,3 +162,85 @@ const initialDeps = [
   ...Object.keys(rootPkg.optionalDependencies ?? {}),
 ];
 walk(apiDir, targetNodeModules, initialDeps);
+
+function resolveEsbuild() {
+  const apiReq = createRequire(join(apiDir, 'package.json'));
+  try {
+    const tsxPkg = apiReq.resolve('tsx/package.json');
+    return createRequire(tsxPkg)('esbuild');
+  } catch {
+    return apiReq('esbuild');
+  }
+}
+
+function bundleDistForVercel() {
+  const indexEntry = join(distDir, 'index.js');
+  if (!existsSync(indexEntry)) {
+    throw new Error(`Expected compiled entrypoint at ${indexEntry}`);
+  }
+
+  const esbuild = resolveEsbuild();
+  const bundledTmp = join(distDir, 'index.bundle.tmp.js');
+  const dotPrismaParent = existsSync(join(targetNodeModules, '.prisma'))
+    ? targetNodeModules
+    : resolvePackageDir(apiDir, '@prisma/client');
+
+  esbuild.buildSync({
+    entryPoints: [indexEntry],
+    bundle: true,
+    platform: 'node',
+    target: 'node22',
+    format: 'cjs',
+    outfile: bundledTmp,
+    keepNames: true,
+    nodePaths: dotPrismaParent ? [dotPrismaParent] : [],
+    external: [
+      '@nestjs/microservices',
+      '@nestjs/microservices/*',
+      '@nestjs/websockets',
+      '@nestjs/websockets/*',
+      '@nestjs/platform-express',
+      '@fastify/multipart',
+      '@fastify/static',
+      '@fastify/view',
+      'class-transformer',
+      'class-validator',
+      'pg-native',
+      'cache-manager',
+      'nats',
+      'mqtt',
+      'kafkajs',
+      'amqplib',
+      'amqp-connection-manager',
+      '@grpc/grpc-js',
+      '@grpc/proto-loader',
+      'redis',
+      'ioredis',
+    ],
+  });
+
+  renameSync(bundledTmp, indexEntry);
+
+  const argon2Prebuilds = join(targetNodeModules, 'argon2', 'prebuilds');
+  if (existsSync(argon2Prebuilds)) {
+    const destPrebuilds = join(distDir, 'prebuilds');
+    rmSync(destPrebuilds, { recursive: true, force: true });
+    cpSync(argon2Prebuilds, destPrebuilds, { recursive: true, dereference: true });
+  }
+
+  writeFileSync(
+    join(distDir, 'main.js'),
+    [
+      "'use strict';",
+      "const mod = require('./index.js');",
+      'module.exports = mod;',
+      "if (!process.env.VERCEL && require.main === module && typeof mod.start === 'function') {",
+      '  void mod.start();',
+      '}',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+}
+
+bundleDistForVercel();
