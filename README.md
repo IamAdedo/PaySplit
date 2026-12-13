@@ -147,8 +147,5 @@ Environment variables are listed in `apps/api/.env.example` and configured per s
 
 ## Documentation
 
-- `docs/PaySplit-PRD-v2.md` - current product model (v1.2 + delivery requirements).
-- `docs/prd-v1.2-delta.md` - what changed from the earlier direct-debit model.
 - `docs/TOOL_CHOICES.md` - every tool/framework/platform choice and why.
-- `docs/TECHNICAL_QA.md` - interview-style Q&A on the product and architecture.
 - `docs/openapi.json` - generated OpenAPI document for every API route.
