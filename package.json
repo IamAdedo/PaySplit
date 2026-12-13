@@ -2,6 +2,7 @@
   "name": "paysplit",
   "version": "0.0.0",
   "private": true,
+  "packageManager": "pnpm@12.26.0",
   "description": "PaySplit monorepo - salary splitting with a double-entry ledger",
   "engines": {
     "node": ">=20"
@@ -38,7 +39,10 @@
     "vitest": "^3.0.0"
   },
   "lint-staged": {
-    "*.{ts,tsx}": ["eslint --fix", "prettier --write"],
+    "*.{ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
     "*.{js,mjs,cjs,json,md,yml,yaml,css}": "prettier --write"
   },
   "workspaces": [

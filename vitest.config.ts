@@ -4,12 +4,21 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
-    alias: {
-      '@paysplit/shared': fileURLToPath(new URL('./packages/shared/src/index.ts', import.meta.url)),
-      '@paysplit/providers': fileURLToPath(
-        new URL('./packages/providers/src/index.ts', import.meta.url),
-      ),
-    },
+    alias: [
+      {
+        find: '@paysplit/shared',
+        replacement: fileURLToPath(new URL('./packages/shared/src/index.ts', import.meta.url)),
+      },
+      {
+        find: '@paysplit/providers',
+        replacement: fileURLToPath(new URL('./packages/providers/src/index.ts', import.meta.url)),
+      },
+      // Plain-TypeScript tests under apps/web import through the web app's `@/` alias.
+      {
+        find: /^@\//,
+        replacement: fileURLToPath(new URL('./apps/web/src/', import.meta.url)),
+      },
+    ],
   },
   test: {
     environment: 'node',

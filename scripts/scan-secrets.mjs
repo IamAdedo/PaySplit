@@ -15,7 +15,7 @@ const PATTERNS = [
 ];
 
 // Values that are obviously placeholders or test-only.
-const ALLOWLIST = /replace-with|dev-|test-|example|placeholder|localhost/i;
+const ALLOWLIST = /replace-with|dev-|test-|example|placeholder|localhost|rfc \d+ test vector/i;
 
 const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
   .split('\0')

@@ -48,5 +48,9 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Web component tests
+        # Needs the workspace packages built, which the typecheck step does.
+        run: pnpm --filter @paysplit/web test
+
       - name: Build
         run: pnpm build
