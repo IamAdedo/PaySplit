@@ -143,15 +143,12 @@ pnpm load:smoke                          # read-endpoint load smoke
 - **Data:** managed PostgreSQL (Neon) and Redis (Vercel Marketplace / Upstash).
 - The fake provider is a test double and is never deployed.
 
-Environment variables are listed in the deployment section of `docs/HANDOFF.md`.
+Environment variables are listed in `apps/api/.env.example` and configured per service in the Vercel dashboard.
 
 ## Documentation
 
-- `docs/HANDOFF.md` - current state and what remains.
 - `docs/PaySplit-PRD-v2.md` - current product model (v1.2 + delivery requirements).
 - `docs/prd-v1.2-delta.md` - what changed from the earlier direct-debit model.
-- `docs/AGENTS.md` - engineering invariants and the TDD protocol.
 - `docs/TOOL_CHOICES.md` - every tool/framework/platform choice and why.
 - `docs/TECHNICAL_QA.md` - interview-style Q&A on the product and architecture.
-- `docs/web-ui-port-plan.md` - the Figma-reference UI port status.
-- `docs/openapi.json`, `docs/runbooks/`, `docs/demo-script.md`.
+- `docs/openapi.json` - generated OpenAPI document for every API route.
