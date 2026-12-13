@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { withEnvAliases } from './env-aliases';
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().max(65_535).default(4000),
@@ -29,7 +31,8 @@ const PRODUCTION_REQUIRED = [
 
 /** Validates the environment, refusing to boot on bad or missing values. */
 export function validateEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = envSchema.safeParse(source);
+  const resolved = withEnvAliases(source);
+  const parsed = envSchema.safeParse(resolved);
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
@@ -38,7 +41,7 @@ export function validateEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
 
   if (parsed.data.NODE_ENV === 'production') {
-    const missing = PRODUCTION_REQUIRED.filter((key) => !source[key]);
+    const missing = PRODUCTION_REQUIRED.filter((key) => !resolved[key]);
     if (missing.length > 0) {
       throw new Error(`Missing required production environment variables: ${missing.join(', ')}`);
     }
@@ -49,7 +52,7 @@ export function validateEnv(source: NodeJS.ProcessEnv = process.env): Env {
 
 /** Loads `.env` when needed, then validates the environment. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  if (!source.DATABASE_URL) {
+  if (!withEnvAliases(source).DATABASE_URL) {
     try {
       process.loadEnvFile();
     } catch {

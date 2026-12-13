@@ -29,6 +29,39 @@ describe('validateEnv', () => {
     );
   });
 
+  it('maps the Vercel integration variable names', () => {
+    const env = validateEnv({
+      PAYSPLIT_DB_DATABASE_URL_UNPOOLED: 'postgresql://neon/db',
+      PAYSPLIT_REDIS_URL: 'rediss://redis.example:6379',
+    });
+    expect(env.DATABASE_URL).toBe('postgresql://neon/db');
+    expect(env.REDIS_URL).toBe('rediss://redis.example:6379');
+  });
+
+  it('prefers the canonical names over the aliases', () => {
+    const env = validateEnv({
+      DATABASE_URL: 'postgresql://direct/db',
+      PAYSPLIT_DB_DATABASE_URL_UNPOOLED: 'postgresql://neon/db',
+      REDIS_URL: 'redis://direct:6379',
+      PAYSPLIT_REDIS_URL: 'rediss://redis.example:6379',
+    });
+    expect(env.DATABASE_URL).toBe('postgresql://direct/db');
+    expect(env.REDIS_URL).toBe('redis://direct:6379');
+  });
+
+  it('counts aliased values for the production requirements', () => {
+    const env = validateEnv({
+      PAYSPLIT_DB_DATABASE_URL_UNPOOLED: 'postgresql://neon/db',
+      PAYSPLIT_REDIS_URL: 'rediss://redis.example:6379',
+      NODE_ENV: 'production',
+      JWT_ACCESS_SECRET: 'a'.repeat(16),
+      ADMIN_JWT_SECRET: 'b'.repeat(16),
+      FIELD_ENCRYPTION_KEY: 'c'.repeat(16),
+      APP_ORIGIN: 'https://app.example.test',
+    });
+    expect(env.NODE_ENV).toBe('production');
+  });
+
   it('requires the production secrets in production', () => {
     expect(() => validateEnv({ DATABASE_URL: 'x', NODE_ENV: 'production' })).toThrow(
       /Missing required production environment variables/,

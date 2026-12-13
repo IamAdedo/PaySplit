@@ -1,10 +1,14 @@
 import { defineConfig } from 'prisma/config';
 
+import { databaseUrl } from './src/env-aliases';
+
 try {
-  if (!process.env.DATABASE_URL) process.loadEnvFile();
+  if (!databaseUrl()) process.loadEnvFile();
 } catch {
   // No .env file present; rely on the process environment.
 }
+
+const url = databaseUrl();
 
 /**
  * The datasource URL is only wired when DATABASE_URL is set, so code paths
@@ -17,5 +21,5 @@ export default defineConfig({
   migrations: {
     path: 'prisma/migrations',
   },
-  ...(process.env.DATABASE_URL ? { datasource: { url: process.env.DATABASE_URL } } : {}),
+  ...(url ? { datasource: { url } } : {}),
 });
