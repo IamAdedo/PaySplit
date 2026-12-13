@@ -36,6 +36,7 @@ type Layout = {
   greeting: string;
   paragraphs: string[];
   code?: string;
+  action?: { label: string; url: string };
   closing?: string;
   preheader: string;
 };
@@ -46,6 +47,11 @@ function renderHtml(layout: Layout): string {
   const code = layout.code
     ? `<div style="margin:24px 0;padding:20px 16px;background:#eff8ff;border:1px solid #b2ddff;border-radius:12px;text-align:center;">
 <span style="font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:36px;line-height:44px;font-weight:700;letter-spacing:10px;color:#101828;">${escapeHtml(layout.code)}</span></div>`
+    : '';
+  const action = layout.action
+    ? `<div style="margin:24px 0;">
+<a href="${escapeHtml(layout.action.url)}" style="display:inline-block;padding:14px 28px;background:#26a4ff;color:#ffffff;border-radius:12px;font-size:16px;font-weight:600;text-decoration:none;">${escapeHtml(layout.action.label)}</a></div>
+<p style="margin:0 0 16px;font-size:13px;line-height:20px;color:#667085;word-break:break-all;">Or open this link: ${escapeHtml(layout.action.url)}</p>`
     : '';
   const closing = layout.closing ? paragraph(layout.closing) : '';
 
@@ -72,6 +78,7 @@ function renderHtml(layout: Layout): string {
 ${paragraph(layout.greeting)}
 ${layout.paragraphs.map(paragraph).join('\n')}
 ${code}
+${action}
 ${closing}
 </td></tr>
 <tr><td style="padding:16px 32px 28px;border-top:1px solid #eaecf0;">
@@ -93,6 +100,7 @@ function renderText(layout: Layout): string {
     '',
     ...layout.paragraphs.flatMap((text) => [text, '']),
     ...(layout.code ? [layout.code, ''] : []),
+    ...(layout.action ? [`${layout.action.label}: ${layout.action.url}`, ''] : []),
     ...(layout.closing ? [layout.closing, ''] : []),
     FOOTER,
   ].join('\n');
@@ -118,6 +126,10 @@ export function renderEmail(
         greeting,
         paragraphs: [otp.intro],
         code: String(data.code ?? ''),
+        action:
+          typeof data.link === 'string' && data.link
+            ? { label: 'Verify email', url: data.link }
+            : undefined,
         closing: `It expires in ${data.minutes ?? DEFAULT_OTP_MINUTES} minutes. If you did not ask for it, you can ignore this email.`,
         preheader: `Your PaySplit code is ${String(data.code ?? '')}`,
       }

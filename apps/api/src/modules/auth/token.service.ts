@@ -10,6 +10,8 @@ export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const STEP_UP_TTL_SECONDS = 5 * 60;
 /** How long the email-verified setup token may be exchanged for a password. */
 export const SETUP_TOKEN_TTL_SECONDS = 15 * 60;
+/** Lifetime of the click-through email verification link. */
+export const EMAIL_VERIFY_TTL_SECONDS = 24 * 60 * 60;
 export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Session lifetime when the user does not choose "remember for 30 days". */
 export const SESSION_REFRESH_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -77,6 +79,27 @@ export class TokenService {
     });
     if (record) {
       await this.revokeFamily(record.familyId);
+    }
+  }
+
+  /** Signed token for the click-through verification link in the signup email. */
+  async issueEmailVerificationToken(user: Pick<User, 'id'>): Promise<string> {
+    return this.jwt.signAsync(
+      { sub: user.id, purpose: 'email_verify' },
+      { expiresIn: EMAIL_VERIFY_TTL_SECONDS },
+    );
+  }
+
+  /** Returns the user id encoded in a valid email verification token. */
+  async verifyEmailVerificationToken(token: string): Promise<string> {
+    try {
+      const payload = await this.jwt.verifyAsync<{ sub?: string; purpose?: string }>(token);
+      if (payload.purpose !== 'email_verify' || !payload.sub) {
+        throw new UnauthorizedException('invalid verification token');
+      }
+      return payload.sub;
+    } catch {
+      throw new UnauthorizedException('invalid verification token');
     }
   }
 

@@ -208,6 +208,42 @@ describe('OTP verification (A1)', () => {
   });
 });
 
+describe('email verification link (A1)', () => {
+  async function emailedToken(): Promise<string> {
+    const response = await context.fakeProvider.inject({ method: 'GET', url: '/__admin/messages' });
+    const messages = (response.json() as { data: Array<{ channel: string; body: string }> }).data;
+    const body = messages.find((message) => message.body.includes('/verify-email/'))?.body ?? '';
+    const token = /\/verify-email\/([^\s]+)/.exec(body)?.[1];
+    if (!token) throw new Error('no verification link in the email');
+    return token;
+  }
+
+  it('verifies through the emailed link and completes setup', async () => {
+    await signup();
+    const token = await emailedToken();
+
+    const response = await api<{ data: { setupToken: string } }>(
+      'POST',
+      '/auth/verify-email-link',
+      { token },
+    );
+    expect(response.status).toBe(200);
+    expect(response.body.data.setupToken).toBeTruthy();
+
+    const tokens = await setPassword(context.fastify, response.body.data.setupToken);
+    expect(tokens.accessToken).toBeTruthy();
+  });
+
+  it('rejects invalid or misused tokens', async () => {
+    expect((await api('POST', '/auth/verify-email-link', { token: 'garbage' })).status).toBe(401);
+
+    const tokens = await onboard();
+    expect(
+      (await api('POST', '/auth/verify-email-link', { token: tokens.accessToken })).status,
+    ).toBe(401);
+  });
+});
+
 describe('set password (A1)', () => {
   it('rejects a missing or invalid setup token', async () => {
     expect(

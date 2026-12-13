@@ -10,6 +10,7 @@ import {
   setPasswordSchema,
   signupSchema,
   stepUpVerifySchema,
+  verifyEmailLinkSchema,
   verifyOtpSchema,
 } from './index';
 
@@ -34,6 +35,14 @@ describe('auth schemas', () => {
   it('validates the set-password payload', () => {
     expect(setPasswordSchema.safeParse({ password: 'correct-horse-battery' }).success).toBe(true);
     expect(setPasswordSchema.safeParse({ password: 'short' }).success).toBe(false);
+  });
+
+  it('validates the email verification link token', () => {
+    expect(verifyEmailLinkSchema.safeParse({ token: 'header.payload.signature' }).success).toBe(
+      true,
+    );
+    expect(verifyEmailLinkSchema.safeParse({ token: '' }).success).toBe(false);
+    expect(verifyEmailLinkSchema.safeParse({}).success).toBe(false);
   });
 
   it('enforces the password length policy', () => {

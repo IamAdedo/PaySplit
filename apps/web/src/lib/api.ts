@@ -186,6 +186,11 @@ export const api = {
       body,
       accessToken: setupToken,
     }),
+  verifyEmailLink: (body: { token: string }) =>
+    request<{ data: { setupToken: string; expiresInSeconds: number } }>('/auth/verify-email-link', {
+      method: 'POST',
+      body,
+    }),
   login: (body: { email: string; password: string; remember?: boolean }) =>
     request<{ data: AuthResult }>('/auth/login', { method: 'POST', body }),
   forgotPassword: (body: { email: string }) =>

@@ -91,9 +91,16 @@ export class AuthService {
       userId: user.id,
       template: 'otp_signup',
       channels: ['email'],
-      data: { code },
+      data: { code, link: await this.verificationLink(user) },
     });
     return { userId: user.id, otpExpiresAt: expiresAt };
+  }
+
+  /** Absolute URL of the click-through verification page (web app). */
+  private async verificationLink(user: Pick<User, 'id'>): Promise<string> {
+    const token = await this.tokens.issueEmailVerificationToken(user);
+    const origin = (process.env.APP_ORIGIN ?? 'http://localhost:3000').replace(/\/$/, '');
+    return `${origin}/verify-email/${token}`;
   }
 
   async resendOtp(email: string): Promise<{ expiresAt: Date }> {
@@ -106,7 +113,7 @@ export class AuthService {
       userId: user.id,
       template: 'otp_signup',
       channels: ['email'],
-      data: { code },
+      data: { code, link: await this.verificationLink(user) },
     });
     return { expiresAt };
   }
@@ -120,6 +127,16 @@ export class AuthService {
       throw new BadRequestException('no account for this email');
     }
     await this.otp.verify(user.id, 'signup', input.code);
+    return this.tokens.issueSetupToken(user);
+  }
+
+  /** Exchanges the signed link token for the short-lived setup token. */
+  async verifyEmailLink(token: string): Promise<{ setupToken: string; expiresInSeconds: number }> {
+    const userId = await this.tokens.verifyEmailVerificationToken(token);
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('invalid verification token');
+    }
     return this.tokens.issueSetupToken(user);
   }
 

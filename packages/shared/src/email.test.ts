@@ -21,6 +21,14 @@ describe('renderEmail', () => {
     }
   });
 
+  it('renders the click-through verification link when provided', () => {
+    const link = 'https://app.example.test/verify-email/signed-token';
+    const email = renderEmail('otp_signup', { code: '482913', link });
+
+    expect(email.html).toContain(`href="${link}"`);
+    expect(email.text).toContain(`Verify email: ${link}`);
+  });
+
   it('produces a well-formed html document with a preheader and no remote images', () => {
     const { html } = renderEmail('otp_signup', { name: 'Ada', code: '482913' });
     expect(html.startsWith('<!doctype html>')).toBe(true);

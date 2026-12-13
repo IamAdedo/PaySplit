@@ -29,6 +29,11 @@ export const setPasswordSchema = z.object({
   password: passwordSchema,
 });
 
+/** The signed token embedded in the click-through verification link. */
+export const verifyEmailLinkSchema = z.object({
+  token: z.string().min(1, 'token is required'),
+});
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, 'password is required'),
@@ -69,6 +74,7 @@ export const refreshTokenSchema = z.object({
 
 export type SignupInput = z.infer<typeof signupSchema>;
 export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
+export type VerifyEmailLinkInput = z.infer<typeof verifyEmailLinkSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 export type ResendOtpInput = z.infer<typeof resendOtpSchema>;

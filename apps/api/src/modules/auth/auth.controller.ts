@@ -17,6 +17,7 @@ import {
   setPasswordSchema,
   signupSchema,
   stepUpVerifySchema,
+  verifyEmailLinkSchema,
   verifyOtpSchema,
 } from '@paysplit/shared';
 import type {
@@ -28,6 +29,7 @@ import type {
   SetPasswordInput,
   SignupInput,
   StepUpVerifyInput,
+  VerifyEmailLinkInput,
   VerifyOtpInput,
 } from '@paysplit/shared';
 
@@ -59,6 +61,14 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async verifyOtp(@Body(new ZodValidationPipe(verifyOtpSchema)) body: VerifyOtpInput) {
     return { data: await this.auth.verifyOtp(body) };
+  }
+
+  @Post('verify-email-link')
+  @HttpCode(HttpStatus.OK)
+  async verifyEmailLink(
+    @Body(new ZodValidationPipe(verifyEmailLinkSchema)) body: VerifyEmailLinkInput,
+  ) {
+    return { data: await this.auth.verifyEmailLink(body.token) };
   }
 
   @Post('set-password')
