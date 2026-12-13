@@ -1,7 +1,7 @@
 # PaySplit
 
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="PaySplit - pay yourself and your people first, automatically" width="100%" />
+  <img src="docs/assets/homepage.png" alt="PaySplit homepage" width="100%" />
 </p>
 
 **Pay yourself and your people first, automatically, with a record you can trust.**
