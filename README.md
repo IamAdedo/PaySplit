@@ -6,228 +6,152 @@
 
 **Pay yourself and your people first, automatically, with a record you can trust.**
 
-PaySplit is a Nigerian fintech web application that automatically splits a user's incoming salary every pay cycle across savings accounts and transfers to other people—based on rules defined once—while recording every movement in an immutable, double-entry ledger.
+PaySplit is a Nigerian fintech product (NGN, integer kobo). A user gets a dedicated
+salary account; when salary lands there, their split rules run in priority order:
+fixed amounts or percentages (of the original salary) move into savings wallets or
+out to beneficiary bank accounts, and whatever is left stays in the salary account.
+Every movement is recorded in a double-entry ledger.
 
-> **Implementation status (Dec 2026):** backend milestones M0–M2 are implemented and tested (domain packages, ledger, provider adapters, fake provider, auth, KYC, banking/mandates, destinations/plans, cycles, worker engine and reconciliation). Milestone M3 is complete too: the Next.js web app covers auth, onboarding, destinations, the drag-and-drop rules builder with live preview, cycle history with receipt detail, CSV export and run-now/skip/cancel, with Playwright E2E for onboarding, the rules builder and a full simulated cycle. M5 detection is implemented as layered scorers: payday-window (Layer 1), rules scoring with confirm-first-salary, and an LLM scorer with PII redaction, schema validation, 3-second fallback and a 300-item evaluation gate (the LLM tier gate runs when a live provider key is configured). Next up: M4/M6 wrap-up (admin web console, deployment and demo). The commands below reflect what exists today.
->
-> **Design reference for the web experience:** [PaySplit on Figma](https://www.figma.com/design/W1YsCEjymERKmMH3hb5rHA/PaySplit--Copy-?node-id=1-8) — the web app should match the intended product experience exactly; the [mobile frames](https://www.figma.com/design/W1YsCEjymERKmMH3hb5rHA/PaySplit--Copy-?node-id=1-9) guide responsive layouts for smaller screens.
+## Approach
 
----
+- **Dedicated salary collection account.** Salary is paid into a virtual account
+  provisioned per user, rather than debiting the user's own bank account.
+- **Wallets and beneficiaries.** Destinations are internal wallets (with an
+  optional savings target) or external bank recipients. One split rule per
+  destination, priority 1–10.
+- **Percentage of the original salary.** Rules are fixed amounts or basis points
+  of the confirmed salary, so earlier payouts never shrink later ones.
+- **Skip, never partial.** A rule whose full amount is not available is skipped,
+  and the requested/available amounts are recorded on the execution line.
+- **Remainder stays put.** Unallocated money stays in the salary account and can
+  be run manually with **Run Now** (idempotent, keyed per request).
+- **Integer kobo and basis points only.** No floating-point money, ever.
+- **Double-entry ledger.** Every movement posts balanced entries enforced by a
+  PostgreSQL deferred constraint trigger; balances are derived, never edited.
+- **Idempotency and crash safety.** Provider references are persisted before
+  external calls and reused on retry; webhooks deduplicate by event id; salary
+  pay-ins and split executions are unique per source.
+- **Adapter-first integrations.** Payments, KYC, SMS, email and bank data sit
+  behind interfaces in `packages/providers`. `apps/fake-provider` implements them
+  deterministically for local/CI (failure injection, signed and duplicated
+  webhooks); real vendors swap in via environment variables.
+- **Strict TDD.** Every feature follows Red → Green → Refactor, with 100% branch
+  coverage gates on `packages/shared` and `packages/ledger`.
 
-## 1. Overview & Architectural Approach
-
-### How PaySplit Works (The Reference Example)
-
-Suppose a user earns **NGN 600,000** per month and configures four rules:
-
-1. `10%` to Destination A (`NGN 60,000`)
-2. `NGN 100,000` to Mother
-3. `NGN 50,000` to Brother
-4. `NGN 200,000` to Savings
-
-On payday, PaySplit:
-
-1. Computes the split deterministically in **integer kobo** (`NGN 410,000` total allocation + provider fees).
-2. Pulls **only the allocated total** (`NGN 410,000` + fees) from the user's linked salary account via a Paystack **Direct Debit mandate**, leaving the remaining `NGN 190,000` untouched in the user's own bank account.
-3. Disburses each payout to its destination and posts balanced entries to a double-entry PostgreSQL ledger.
-
-### Core Design Principles
-
-- **Minimal-Custody Direct Debit Flow:** Rather than holding customer balances or running wallets in v1, PaySplit debits only the allocated total on payday and routes funds immediately to user-named external destinations.
-- **Integer Kobo & Basis Points Only:** All money values are stored and calculated as integer kobo (`1 NGN = 100 kobo`, PostgreSQL `bigint`) and percentages as integer basis points (`10.00% = 1000` bps). Floating-point arithmetic is prohibited.
-- **Double-Entry Ledger with Database Invariants:** Every financial movement posts balanced debit and credit entries (`SUM(amount_kobo) = 0`) enforced by a PostgreSQL deferred constraint trigger.
-- **Idempotency & Crash Safety:** Cycles are unique per `(user_id, period)`. Provider references are persisted before external API calls and reused across retries—never regenerated.
-- **Adapter-First Integrations & Fake Provider:** Paystack, KYC (Dojah/Smile ID), SMS (Termii), Email (Gmail SMTP in production, fake provider in tests), and Mono sit behind TypeScript interfaces (`packages/providers`). Because Paystack's test mode always returns success for transfers, `apps/fake-provider` simulates failed debits, pending/reversed transfers, and duplicate webhooks.
-- **Layered Salary Detection:**
-  - **Layer 1 (v1):** User-declared payday window + real-time balance check.
-  - **Layer 1.5 (v1.5):** Pure rule-based scoring + redacted LLM narration scoring + confirm-first-salary UX.
-  - **Layer 2 (v2):** Open-banking transaction feed via Mono Connect.
-- **Strict Test-Driven Development (`RULE-001`):** Every feature, sprint, and epic follows **Red $\rightarrow$ Green $\rightarrow$ Refactor**—failing unit, property, integration, or E2E tests are written before production code.
-
----
-
-## 2. Monorepo Structure
+## Monorepo layout
 
 ```text
-PaySplit/
-├── apps/
-│   ├── web/              # Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, TanStack Query
-│   ├── api/              # NestJS (Fastify adapter), REST API + OpenAPI, Zod validation, Prisma
-│   ├── worker/           # BullMQ processors (scheduler, cycle executor, retries, reconciliation)
-│   └── fake-provider/    # Simulated Paystack, KYC & bank-feed server with failure injection
-├── packages/
-│   ├── shared/           # Pure domain logic: kobo/bps math, allocate() engine, state machines, Zod schemas
-│   ├── ledger/           # Double-entry ledger posting helpers & balance assertions
-│   ├── providers/        # Adapter interfaces + real & fake implementations
-│   └── config/           # Shared ESLint, TypeScript, and Prettier configs
-├── infra/                # Dockerfiles, docker-compose.yml, deployment manifests
-└── docs/                 # PRDs, AGENTS.md, TOOL_CHOICES.md, TECHNICAL_QA.md, ADRs, runbooks
+apps/
+  web/            Next.js (App Router), Tailwind v4, TanStack Query, react-hook-form + Zod
+  api/            NestJS (Fastify), REST + OpenAPI, Zod validation, Prisma, PostgreSQL
+  worker/         BullMQ processors: scheduler, split executor, pay-ins, retries, reconciliation
+  fake-provider/  Fastify test double for Paystack, KYC, SMS, email and bank feeds
+packages/
+  shared/         Pure domain: kobo/bps math, allocate()/allocateSplit(), state machines, Zod schemas
+  ledger/         Double-entry posting helpers and balance assertions
+  providers/      Adapter interfaces + HTTP/SMTP/Dojah implementations
+  config/         Shared TypeScript, ESLint and Prettier config
+infra/            docker-compose (PostgreSQL 16, Redis 7)
+docs/             PRDs, AGENTS.md, TOOL_CHOICES.md, TECHNICAL_QA.md, HANDOFF.md, runbooks, OpenAPI
 ```
 
----
+## Prerequisites
 
-## 3. Prerequisites
+- **Node.js** 20+ (developed on 24)
+- **pnpm** 12 (`corepack enable`)
+- **Docker** (PostgreSQL + Redis locally)
 
-Ensure the following tools are installed locally:
-
-- **Node.js:** `v20.x` or `v22.x` LTS
-- **pnpm:** `v9.x` (`corepack enable && corepack prepare pnpm@latest --activate`)
-- **Docker & Docker Compose:** For local PostgreSQL 16, Redis 7, and containerized services
-
----
-
-## 4. Local Setup
-
-### Step 1: Clone and Install Dependencies
+## Setup
 
 ```bash
-git clone github.com/IamAdedo/PaySplit
+git clone https://github.com/IamAdedo/PaySplit.git
 cd PaySplit
 pnpm install
-```
 
-### Step 2: Configure Environment Variables
-
-Copy the example environment file and populate local development values:
-
-```bash
-cp .env.example .env
-```
-
-Key environment variables in `.env`:
-
-```env
-# Database & Queue
-DATABASE_URL="postgresql://paysplit:paysplit@localhost:5432/paysplit_dev"
-REDIS_URL="redis://localhost:6379"
-
-# Auth & Encryption (generate random 32+ byte hex strings for local dev)
-JWT_ACCESS_SECRET="replace-with-local-access-secret"
-JWT_REFRESH_SECRET="replace-with-local-refresh-secret"
-FIELD_ENCRYPTION_KEY="replace-with-32-byte-base64-or-hex-key"
-
-# Provider Mode ("fake" for local/CI failure simulation, "real" for Paystack sandbox/live)
-PROVIDER_MODE="fake"
-FAKE_PROVIDER_URL="http://localhost:4010"
-
-# External Provider Keys (required when PROVIDER_MODE="real" or testing integrations)
-PAYSTACK_SECRET_KEY=""
-PAYSTACK_WEBHOOK_SIGNING_SECRET=""
-KYC_PROVIDER="dojah"
-KYC_API_KEY=""
-TERMII_API_KEY=""
-SMTP_HOST="smtp.gmail.com"
-SMTP_PORT="465"
-SMTP_SECURE="true"
-SMTP_USER=""
-SMTP_PASS=""
-EMAIL_FROM=""
-MONO_SECRET_KEY=""
-MONO_WEBHOOK_SECRET=""
-ANTHROPIC_API_KEY=""
-
-# App & Feature Flags
-APP_ORIGIN="http://localhost:3000"
-FEATURE_AI_DETECTION="false"
-FEATURE_BANK_FEED_DETECTION="false"
-FEATURE_AUTO_START="false"
-```
-
-### Step 3: Start Infrastructure (PostgreSQL & Redis)
-
-```bash
+# PostgreSQL 16 + Redis 7
 docker compose -f infra/docker-compose.yml up -d postgres redis
+
+# Environment: create .env at the repo root (or apps/api/.env). See apps/api/.env.example.
+# Minimum for local development:
+#   DATABASE_URL="postgresql://paysplit:paysplit@localhost:5432/paysplit_dev"
+#   REDIS_URL="redis://localhost:6379"
+#   FIELD_ENCRYPTION_KEY="a-32-plus-character-random-string"
+#   JWT_ACCESS_SECRET="a-32-plus-character-random-string"
+#   ADMIN_JWT_SECRET="a-32-plus-character-random-string"
+#   APP_ORIGIN="http://localhost:3000"
+#   PROVIDER_MODE="fake"
+#   FAKE_PROVIDER_URL="http://localhost:4010"
+#
+# The Vercel Neon/Redis integration names also work directly:
+#   PAYSPLIT_DB_DATABASE_URL_UNPOOLED / PAYSPLIT_REDIS_URL
+
+# Database
+pnpm --filter @paysplit/api db:deploy      # apply migrations (db:migrate for dev)
+pnpm --filter @paysplit/api db:seed        # optional demo user/plan/admin
 ```
 
-### Step 4: Run Database Migrations
-
-```bash
-# Applies all Prisma migrations (schema, ledger zero-sum trigger, auth tables) to local Postgres
-pnpm --filter @paysplit/api db:migrate
-
-# Optional: seed demo data (user, admin, plan, destinations) - see docs/demo-script.md
-pnpm --filter @paysplit/api db:seed
-```
-
----
-
-## 5. How to Run the Application
-
-### Option A: Run Services Locally (Recommended for Development)
-
-Build the workspace once, then run each service in its own terminal:
+## Run
 
 ```bash
 pnpm build
 
-node apps/fake-provider/dist/server.js   # Simulated Paystack/KYC/Bank feed on :4010
-node apps/api/dist/main.js              # NestJS REST API on :4000
-node apps/worker/dist/main.js           # BullMQ cycle scheduler & payout worker (needs Redis)
+# in separate terminals
+node apps/fake-provider/dist/server.js   # fake providers :4010
+node apps/api/dist/main.js              # API :4000 (routes under /v1)
+node apps/worker/dist/main.js           # BullMQ worker (needs Redis)
+pnpm --filter @paysplit/web dev         # web app :3000
 ```
 
-Hot-reload dev servers (`pnpm dev`) and the Next.js web app arrive with M3.
+- Web and admin console: <http://localhost:3000>
+- API: <http://localhost:4000/v1> (health: `/v1/health`, readiness: `/v1/health/ready`)
+- Fake provider admin/scenarios: <http://localhost:4010>
+- OpenAPI: `docs/openapi.json` (`pnpm --filter @paysplit/api openapi:generate`)
 
-### Option B: Run the Stack via Docker Compose
+### Admin access
+
+Admins are separate from customers (own table, own JWT, mandatory TOTP):
 
 ```bash
-docker compose -f infra/docker-compose.yml up --build
+# Create/update an admin and print its TOTP secret:
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a-strong-password' \
+  pnpm --filter @paysplit/api db:create-admin
+
+# or the seeded demo admin (admin@paysplit.test / Admin-password-123)
+pnpm --filter @paysplit/api db:seed
 ```
 
-### Local Service URLs
+Sign in at `/admin/login` with email + password + the 6-digit authenticator code.
 
-- **Web App & Admin Console:** `http://localhost:3000`
-- **API Base URL:** `http://localhost:4000/v1`
-- **OpenAPI:** `docs/openapi.json` (generated with `pnpm --filter @paysplit/api openapi:generate`)
-- **Fake Provider Admin & Scenario UI:** `http://localhost:4010`
-
----
-
-## 6. Running Tests (TDD Workflow)
-
-PaySplit enforces **Test-Driven Development (Red $\rightarrow$ Green $\rightarrow$ Refactor)** across all packages and apps:
+## Tests
 
 ```bash
-# Run all unit & property tests across the workspace
-pnpm test
-
-# Run unit & property tests with coverage for core domain packages (100% branch gate)
-pnpm --filter @paysplit/shared test:cov
-pnpm --filter @paysplit/ledger test:cov
-
-# Run API & worker integration tests against real PostgreSQL (migrated paysplit_test DB;
-# TEST_DATABASE_URL can point at Testcontainers or a CI service container)
-pnpm --filter @paysplit/api test:int
-pnpm --filter @paysplit/worker test:int
-
-# Run Playwright end-to-end tests (onboarding, ₦600k split cycle, failure recovery)
-pnpm --filter @paysplit/web test:e2e
-
-# Run static checks (lint + typecheck)
-pnpm lint && pnpm typecheck
-
-# Load smoke test for read endpoints (starts API + fake provider; p95 budget 400 ms)
-pnpm load:smoke
+pnpm test                                # unit & property tests (Vitest)
+pnpm test:cov                            # coverage (100% branch gate on shared/ledger)
+pnpm --filter @paysplit/api test:int      # API integration (needs Postgres)
+pnpm --filter @paysplit/worker test:int   # worker integration
+pnpm --filter @paysplit/web test          # web component tests (jsdom)
+pnpm --filter @paysplit/web test:e2e      # Playwright journeys (needs a built app)
+pnpm lint && pnpm typecheck               # static checks
+pnpm load:smoke                          # read-endpoint load smoke
 ```
 
----
+## Deployment
 
-## 7. Simulating a Pay Cycle in Demo Mode
+- **Web + API:** Vercel services in one project (`web` at `/`, `api` under `/api`).
+- **Worker:** Render blueprint (`render.yaml`) - a BullMQ worker is a long-lived
+  process and cannot run on Vercel.
+- **Data:** managed PostgreSQL (Neon) and Redis (Vercel Marketplace / Upstash).
+- The fake provider is a test double and is never deployed.
 
-1. Open `http://localhost:3000` and log in with a seeded demo user (or complete onboarding using test BVN/NIN values accepted by `apps/fake-provider`).
-2. Confirm your linked bank mandate is `active` and review your split rules (`10%` Destination A, `NGN 100,000` Mother, `NGN 50,000` Brother, `NGN 200,000` Savings).
-3. Use **Preview Plan** on `NGN 600,000` to verify the exact kobo breakdown (`NGN 410,000` allocated, `NGN 190,000` remaining).
-4. Trigger a cycle via **Run Now** (or inject a salary credit via `http://localhost:4010`), observe the debit and payouts execute in real time, and inspect the balanced double-entry entries in **Cycle History** or export the CSV ledger.
+Environment variables are listed in the deployment section of `docs/HANDOFF.md`.
 
----
+## Documentation
 
-## 8. Key Documentation
-
-- **`docs/PaySplit-PRD-v2.md`:** Current consolidated PRD (v1.2 product model + delivery/grading requirements).
-- **`docs/prd-v1.2-delta.md`:** What changed from the earlier direct-debit model and the migration plan.
-- **`docs/PaySplit-PRD-v1.md` / `docs/PaySplit-PRD-v0.md`:** Earlier canonical specifications (historical reference).
-- **`docs/AGENTS.md`:** Engineering invariants and step-by-step TDD rules for human developers and AI coding agents.
-- **`docs/demo-script.md`:** Step-by-step demo runbook (services, seeded accounts, cycle, failure recovery, admin).
-- **`docs/openapi.json`:** Generated OpenAPI document for every API route (`pnpm --filter @paysplit/api openapi:generate`).
-- **`docs/runbooks/`:** Deployment, rollback and key-rotation procedures.
-- **`docs/TECHNICAL_QA.md`:** Interview-style Q&A covering the product, architecture and every tool choice.
-- **`docs/TOOL_CHOICES.md`:** Tool-choice rationale and resolved versions.
+- `docs/HANDOFF.md` - current state and what remains.
+- `docs/PaySplit-PRD-v2.md` - current product model (v1.2 + delivery requirements).
+- `docs/prd-v1.2-delta.md` - what changed from the earlier direct-debit model.
+- `docs/AGENTS.md` - engineering invariants and the TDD protocol.
+- `docs/TOOL_CHOICES.md` - every tool/framework/platform choice and why.
+- `docs/TECHNICAL_QA.md` - interview-style Q&A on the product and architecture.
+- `docs/web-ui-port-plan.md` - the Figma-reference UI port status.
+- `docs/openapi.json`, `docs/runbooks/`, `docs/demo-script.md`.
