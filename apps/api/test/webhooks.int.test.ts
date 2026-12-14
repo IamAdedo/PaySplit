@@ -7,7 +7,6 @@ import { createTestContext, destroyTestContext, resetTestState } from './test-ap
 import type { TestContext } from './test-app';
 
 const PAYSTACK_SECRET = 'test-paystack-webhook-secret';
-const MONO_SECRET = 'test-mono-webhook-secret';
 const DOJAH_SECRET = 'test-dojah-webhook-secret';
 
 let context: TestContext;
@@ -21,22 +20,6 @@ async function sendPaystack(
   const response = await context.fastify.inject({
     method: 'POST',
     url: '/v1/webhooks/paystack',
-    payload: rawBody,
-    headers: { 'content-type': 'application/json', ...headers },
-  });
-  return {
-    status: response.statusCode,
-    body: response.body ? (JSON.parse(response.body) as Receipt) : undefined,
-  };
-}
-
-async function sendMono(
-  rawBody: string,
-  headers: Record<string, string> = {},
-): Promise<{ status: number; body?: Receipt }> {
-  const response = await context.fastify.inject({
-    method: 'POST',
-    url: '/v1/webhooks/mono',
     payload: rawBody,
     headers: { 'content-type': 'application/json', ...headers },
   });
@@ -136,6 +119,21 @@ describe('Paystack webhook receiver (§11.2)', () => {
     expect((await sendPaystack(rawBody)).status).toBe(401);
   });
 
+  it('accepts the legacy signature when only the account secret key is configured', async () => {
+    const previous = process.env.PAYSTACK_WEBHOOK_SIGNING_SECRET;
+    process.env.PAYSTACK_WEBHOOK_SIGNING_SECRET = '';
+    process.env.PAYSTACK_SECRET_KEY = PAYSTACK_SECRET;
+    try {
+      const response = await sendPaystack(rawBody, {
+        'x-paystack-signature': paystackLegacySignature(rawBody, PAYSTACK_SECRET),
+      });
+      expect(response.status).toBe(200);
+    } finally {
+      process.env.PAYSTACK_WEBHOOK_SIGNING_SECRET = previous;
+      delete process.env.PAYSTACK_SECRET_KEY;
+    }
+  });
+
   it('rejects non-JSON bodies', async () => {
     const response = await sendPaystack('not-json', {
       'x-paystack-signature': paystackLegacySignature('not-json', PAYSTACK_SECRET),
@@ -159,34 +157,6 @@ describe('Paystack webhook receiver (§11.2)', () => {
     );
     const response = await sendPaystack(pretty, { 'paystack-signature': timestamped(pretty) });
     expect(response.status).toBe(200);
-  });
-});
-
-describe('Mono webhook receiver (§11.2)', () => {
-  const rawBody = JSON.stringify({
-    event: 'mono.events.account_updated',
-    data: { account: { _id: 'acc_1' } },
-  });
-
-  it('stores an authenticated trigger event', async () => {
-    const response = await sendMono(rawBody, { 'mono-webhook-secret': MONO_SECRET });
-    expect(response.status).toBe(200);
-    expect(response.body?.data).toEqual({ received: true, duplicate: false });
-    const event = await context.prisma.providerEvent.findFirstOrThrow();
-    expect(event.provider).toBe('mono');
-    expect(event.eventType).toBe('mono.events.account_updated');
-  });
-
-  it('rejects a wrong or missing secret', async () => {
-    expect((await sendMono(rawBody, { 'mono-webhook-secret': 'wrong' })).status).toBe(401);
-    expect((await sendMono(rawBody)).status).toBe(401);
-  });
-
-  it('deduplicates identical deliveries', async () => {
-    await sendMono(rawBody, { 'mono-webhook-secret': MONO_SECRET });
-    const duplicate = await sendMono(rawBody, { 'mono-webhook-secret': MONO_SECRET });
-    expect(duplicate.body?.data).toEqual({ received: true, duplicate: true });
-    expect(await context.prisma.providerEvent.count()).toBe(1);
   });
 });
 

@@ -19,9 +19,25 @@ export const SESSION_REFRESH_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 export type AuthTokens = {
   accessToken: string;
   refreshToken: string;
+  refreshTokenExpiresAt: Date;
   tokenType: 'Bearer';
   expiresInSeconds: number;
 };
+
+/** What the client is allowed to see: the refresh token only travels in the cookie. */
+export type PublicAuthTokens = {
+  accessToken: string;
+  tokenType: 'Bearer';
+  expiresInSeconds: number;
+};
+
+export function toPublicTokens(tokens: AuthTokens): PublicAuthTokens {
+  return {
+    accessToken: tokens.accessToken,
+    tokenType: tokens.tokenType,
+    expiresInSeconds: tokens.expiresInSeconds,
+  };
+}
 
 /**
  * Access tokens are short-lived JWTs; refresh tokens are opaque random strings
@@ -150,17 +166,19 @@ export class TokenService {
       { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
     );
     const refreshToken = randomBytes(32).toString('base64url');
+    const refreshTokenExpiresAt = new Date(Date.now() + refreshTtlMs);
     await this.prisma.refreshToken.create({
       data: {
         userId: user.id,
         familyId,
         tokenHash: this.hash(refreshToken),
-        expiresAt: new Date(Date.now() + refreshTtlMs),
+        expiresAt: refreshTokenExpiresAt,
       },
     });
     return {
       accessToken,
       refreshToken,
+      refreshTokenExpiresAt,
       tokenType: 'Bearer',
       expiresInSeconds: ACCESS_TOKEN_TTL_SECONDS,
     };

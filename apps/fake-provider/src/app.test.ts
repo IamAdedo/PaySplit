@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { verifyMonoWebhook, verifyPaystackWebhook } from '@paysplit/providers';
+import { verifyPaystackWebhook } from '@paysplit/providers';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -69,7 +69,6 @@ beforeEach(async () => {
   await call('POST', '/__admin/webhook-target', {
     url: receiver.url,
     paystack_secret: 'ps_secret',
-    mono_secret: 'mono_secret',
   });
   receiver.received.length = 0;
 });
@@ -397,17 +396,8 @@ describe('webhook delivery', () => {
 });
 
 describe('bank feed scenarios', () => {
-  it('injects a normal salary credit and notifies Mono', async () => {
+  it('injects a normal salary credit', async () => {
     await call('POST', '/__admin/bank-feed/credits', { amount_kobo: 60_000_000 });
-
-    expect(receiver.received).toHaveLength(1);
-    const delivery = receiver.received[0]!;
-    expect(
-      verifyMonoWebhook({
-        header: String(delivery.headers['mono-webhook-secret']),
-        secret: 'mono_secret',
-      }),
-    ).toBe(true);
 
     const transactions = await call<{ data: Array<{ amountKobo: number; type: string }> }>(
       'GET',
@@ -426,7 +416,6 @@ describe('bank feed scenarios', () => {
       kind: 'duplicate',
     });
     expect(result.body.transactions[0]).toBe(result.body.transactions[1]);
-    expect(receiver.received).toHaveLength(2);
   });
 
   it('injects a partial salary', async () => {

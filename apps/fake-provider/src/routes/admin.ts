@@ -4,11 +4,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 
 import { resetState, state, updateScenario } from '../state';
 import type { ChargeScenario, TransferScenario } from '../state';
-import {
-  dispatchMonoWebhook,
-  dispatchPaystackWebhook,
-  WebhookTargetMissingError,
-} from '../webhook-dispatcher';
+import { dispatchPaystackWebhook, WebhookTargetMissingError } from '../webhook-dispatcher';
 
 const BANK_FEED_KINDS = ['normal', 'duplicate', 'partial', 'reversed', 'late'] as const;
 type BankFeedKind = (typeof BANK_FEED_KINDS)[number];
@@ -64,17 +60,15 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     const body = request.body as {
       url?: string;
       paystack_secret?: string;
-      mono_secret?: string;
     };
-    if (!body.url || !body.paystack_secret || !body.mono_secret) {
+    if (!body.url || !body.paystack_secret) {
       return reply
         .code(400)
-        .send({ status: false, message: 'url, paystack_secret and mono_secret are required' });
+        .send({ status: false, message: 'url and paystack_secret are required' });
     }
     state.webhookTarget = {
       url: body.url,
       paystackSecret: body.paystack_secret,
-      monoSecret: body.mono_secret,
     };
     return { status: true };
   });
@@ -213,44 +207,33 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
       return id;
     };
 
-    try {
-      switch (kind) {
-        case 'duplicate': {
-          const id = push(amountKobo, 'credit', narration);
-          await dispatchMonoWebhook('mono.events.account_updated', {
-            account: { _id: accountRef },
-          });
-          await dispatchMonoWebhook('mono.events.account_updated', {
-            account: { _id: accountRef },
-          });
-          return { status: true, kind, transactions: [id, id] };
-        }
-        case 'partial': {
-          push(Math.floor((amountKobo * 2) / 5), 'credit', `${narration} PARTIAL`);
-          break;
-        }
-        case 'reversed': {
-          push(amountKobo, 'credit', narration);
-          push(amountKobo, 'debit', `REVERSAL: ${narration}`);
-          break;
-        }
-        case 'late': {
-          push(
-            amountKobo,
-            'credit',
-            `${narration} LATE`,
-            new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-          );
-          break;
-        }
-        default: {
-          push(amountKobo, 'credit', narration);
-        }
+    switch (kind) {
+      case 'duplicate': {
+        const id = push(amountKobo, 'credit', narration);
+        return { status: true, kind, transactions: [id, id] };
       }
-      await dispatchMonoWebhook('mono.events.account_updated', { account: { _id: accountRef } });
-      return { status: true, kind, transactions: created };
-    } catch (error) {
-      return webhookError(reply, error);
+      case 'partial': {
+        push(Math.floor((amountKobo * 2) / 5), 'credit', `${narration} PARTIAL`);
+        break;
+      }
+      case 'reversed': {
+        push(amountKobo, 'credit', narration);
+        push(amountKobo, 'debit', `REVERSAL: ${narration}`);
+        break;
+      }
+      case 'late': {
+        push(
+          amountKobo,
+          'credit',
+          `${narration} LATE`,
+          new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+        );
+        break;
+      }
+      default: {
+        push(amountKobo, 'credit', narration);
+      }
     }
+    return { status: true, kind, transactions: created };
   });
 }

@@ -6,6 +6,7 @@ import { RateLimiter } from '../../common/rate-limiter';
 import { JwtAuthGuard } from '../../common/jwt-auth.guard';
 import { StepUpGuard } from '../../common/step-up.guard';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { AuthCookieGuard } from './auth-cookie.guard';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { BREACHED_PASSWORD_CHECKER, OTP_CODE_GENERATOR } from './auth.constants';
@@ -34,6 +35,7 @@ import { MeController } from './me.controller';
     TokenService,
     RateLimiter,
     AuthRateLimitGuard,
+    AuthCookieGuard,
     JwtAuthGuard,
     StepUpGuard,
     { provide: OTP_CODE_GENERATOR, useValue: defaultOtpCodeGenerator },

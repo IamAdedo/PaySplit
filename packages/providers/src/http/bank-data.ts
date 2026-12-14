@@ -16,7 +16,7 @@ function asRecord(value: unknown): JsonRecord {
 
 /**
  * `BankDataProvider` over HTTP. Pointed at `apps/fake-provider` in fake mode;
- * the Mono Connect adapter implements the same interface in `real` mode.
+ * a real open-banking adapter implements the same interface later.
  */
 export class HttpBankDataProvider implements BankDataProvider {
   private readonly baseUrl: string;

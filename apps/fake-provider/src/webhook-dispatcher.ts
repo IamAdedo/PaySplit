@@ -77,19 +77,3 @@ export async function dispatchPaystackWebhook(
     'x-paystack-signature': paystackLegacySignature(body, target.paystackSecret),
   });
 }
-
-/**
- * Sends a Mono-shaped webhook: a shared-secret header and no body signature
- * (the receiver must only treat it as a fetch trigger).
- */
-export async function dispatchMonoWebhook(
-  event: string,
-  data: Record<string, unknown>,
-): Promise<WebhookEntry> {
-  const target = state.webhookTarget;
-  if (!target) {
-    throw new WebhookTargetMissingError();
-  }
-  const payload = { event, data };
-  return deliver(event, payload, null, { 'mono-webhook-secret': target.monoSecret });
-}

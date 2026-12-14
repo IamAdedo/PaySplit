@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { RouteFallback } from '@/components/route-fallback';
-import { adminTokenStorage, tokenStorage } from '@/lib/api';
+import { adminTokenStorage, ensureSession, tokenStorage } from '@/lib/api';
 
 /** Where /login sends the user back to after signing in. */
 export interface LoginLocationState {
@@ -18,16 +18,32 @@ const readAccessToken = () => tokenStorage.get()?.accessToken ?? null;
 const readAdminToken = () => adminTokenStorage.get();
 
 /**
- * The reference reads the session from its AuthProvider. Our session is the token
- * in localStorage (there is no auth context), so guards check that token after
- * mount; the server render shows the fallback until the client knows the answer.
+ * The reference reads the session from its AuthProvider. Our session is the
+ * short-lived access token plus the HttpOnly refresh cookie, so guards check
+ * the token after mount (silently refreshing it when missing); the server
+ * render shows the fallback until the client knows the answer.
  */
-function useStoredSession(readToken: () => string | null): SessionStatus {
+function useStoredSession(readToken: () => string | null, refresh = false): SessionStatus {
   const [status, setStatus] = useState<SessionStatus>('checking');
 
   useEffect(() => {
-    setStatus(readToken() ? 'signed-in' : 'signed-out');
-  }, [readToken]);
+    let cancelled = false;
+    const check = async (): Promise<void> => {
+      if (readToken()) {
+        if (!cancelled) setStatus('signed-in');
+        return;
+      }
+      if (refresh && (await ensureSession())) {
+        if (!cancelled) setStatus('signed-in');
+        return;
+      }
+      if (!cancelled) setStatus('signed-out');
+    };
+    void check();
+    return () => {
+      cancelled = true;
+    };
+  }, [readToken, refresh]);
 
   return status;
 }
@@ -35,7 +51,7 @@ function useStoredSession(readToken: () => string | null): SessionStatus {
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const status = useStoredSession(readAccessToken);
+  const status = useStoredSession(readAccessToken, true);
 
   useEffect(() => {
     if (status !== 'signed-out') return;
@@ -63,7 +79,7 @@ export function AdminRoute({ children }: { children: ReactNode }) {
 
 export function GuestRoute({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const status = useStoredSession(readAccessToken);
+  const status = useStoredSession(readAccessToken, true);
 
   useEffect(() => {
     // A failed session check (offline, 5xx) still lets guest pages such as /login render.

@@ -16,7 +16,7 @@ const envSchema = z.object({
   API_PREFIX: z.string().min(1).optional(),
   PROVIDER_MODE: z.enum(['fake', 'real']).default('fake'),
   PAYSTACK_WEBHOOK_SIGNING_SECRET: z.string().optional(),
-  MONO_WEBHOOK_SECRET: z.string().optional(),
+  PAYSTACK_SECRET_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

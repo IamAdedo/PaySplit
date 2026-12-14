@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { tokenStorage } from '@/lib/api';
+
 import { DashboardPage } from './dashboard-page';
 
 // A stable router object: a fresh one per render can retrigger token effects.
@@ -83,15 +85,7 @@ describe('DashboardPage', () => {
   });
 
   it('renders the dashboard and opens the setup checklist', async () => {
-    window.localStorage.setItem(
-      'paysplit.tokens',
-      JSON.stringify({
-        accessToken: 'access-1',
-        refreshToken: 'refresh-1',
-        tokenType: 'Bearer',
-        expiresInSeconds: 900,
-      }),
-    );
+    tokenStorage.set({ accessToken: 'access-1', tokenType: 'Bearer', expiresInSeconds: 900 });
     renderPage();
 
     expect(await screen.findByRole('heading', { name: /, Sola!/ })).toBeInTheDocument();
@@ -109,15 +103,7 @@ describe('DashboardPage', () => {
   });
 
   it('sends Create Wallet to the wallet page', async () => {
-    window.localStorage.setItem(
-      'paysplit.tokens',
-      JSON.stringify({
-        accessToken: 'access-1',
-        refreshToken: 'refresh-1',
-        tokenType: 'Bearer',
-        expiresInSeconds: 900,
-      }),
-    );
+    tokenStorage.set({ accessToken: 'access-1', tokenType: 'Bearer', expiresInSeconds: 900 });
     renderPage();
 
     await screen.findByRole('heading', { name: /, Sola!/ });

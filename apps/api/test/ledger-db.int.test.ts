@@ -202,7 +202,7 @@ describe('provider event deduplication', () => {
       prisma.providerEvent.create({ data: { ...base, provider: 'paystack' } }),
     ).rejects.toMatchObject({ code: 'P2002' });
     await expect(
-      prisma.providerEvent.create({ data: { ...base, provider: 'mono' } }),
+      prisma.providerEvent.create({ data: { ...base, provider: 'bankdata' } }),
     ).resolves.toBeDefined();
   });
 });

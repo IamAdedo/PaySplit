@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, HttpCode, HttpStatus, Inject, Post, Req } from '@nestjs/common';
+import { Controller, Headers, HttpCode, HttpStatus, Inject, Post, Req } from '@nestjs/common';
 
 import type { RawBodyRequest } from '../../common/raw-body';
 import { WebhooksService } from './webhooks.service';
@@ -32,18 +32,6 @@ export class WebhooksController {
   ) {
     return {
       data: await this.webhooks.handleDojah({ rawBody: request.rawBody, signature, signatureV2 }),
-    };
-  }
-
-  @Post('mono')
-  @HttpCode(HttpStatus.OK)
-  async mono(
-    @Req() request: RawBodyRequest,
-    @Headers('mono-webhook-secret') secret?: string,
-    @Body() body?: unknown,
-  ) {
-    return {
-      data: await this.webhooks.handleMono({ rawBody: request.rawBody, secret, payload: body }),
     };
   }
 }

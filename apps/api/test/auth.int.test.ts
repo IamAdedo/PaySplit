@@ -6,13 +6,15 @@ import {
   createTestContext,
   destroyTestContext,
   OTP,
+  refreshCookie,
   resetTestState,
   setPassword,
+  setRefreshCookie,
   signup as signupUser,
   verifyEmail,
   verifyOtp,
 } from './test-app';
-import type { TestContext, Tokens } from './test-app';
+import type { TestContext } from './test-app';
 
 let context: TestContext;
 let prisma: TestContext['prisma'];
@@ -274,7 +276,7 @@ describe('set password (A1)', () => {
     const setupToken = await verifyEmail(context.fastify);
     const tokens = await setPassword(context.fastify, setupToken);
     expect(tokens.accessToken).toBeTruthy();
-    expect(tokens.refreshToken).toBeTruthy();
+    expect(refreshCookie()).toBeTruthy();
 
     const user = await prisma.user.findUniqueOrThrow({
       where: { email: CREDENTIALS.email },
@@ -375,6 +377,36 @@ describe('login (A2, S3)', () => {
     expect(user.lockedUntil).toBeNull();
   });
 
+  it('returns only the access token and sets an HttpOnly refresh cookie', async () => {
+    await onboard();
+    const response = await apiRequest<{ data: { tokens: Record<string, unknown> } }>(
+      context.fastify,
+      'POST',
+      '/auth/login',
+      { email: CREDENTIALS.email, password: CREDENTIALS.password },
+    );
+    expect(response.status).toBe(200);
+    expect(response.body.data.tokens).not.toHaveProperty('refreshToken');
+
+    const setCookie = ([] as unknown[]).concat(response.headers['set-cookie'] ?? []).join(';');
+    expect(setCookie).toContain('paysplit_refresh=');
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+  });
+
+  it('rejects a cookie refresh from a foreign origin (CSRF)', async () => {
+    await onboard();
+    const response = await apiRequest(
+      context.fastify,
+      'POST',
+      '/auth/refresh',
+      undefined,
+      undefined,
+      { origin: 'https://evil.example' },
+    );
+    expect(response.status).toBe(403);
+  });
+
   it('honours remember-me for the refresh-token lifetime', async () => {
     await onboard();
 
@@ -402,7 +434,7 @@ describe('login (A2, S3)', () => {
   });
 
   it('resets the password with an OTP and revokes existing sessions', async () => {
-    const tokens = await onboard();
+    await onboard();
 
     expect((await api('POST', '/auth/forgot-password', { email: CREDENTIALS.email })).status).toBe(
       200,
@@ -431,6 +463,10 @@ describe('login (A2, S3)', () => {
       ).status,
     ).toBe(200);
 
+    // The session issued before the reset is revoked (the browser still holds
+    // the old HttpOnly cookie).
+    expect((await api('POST', '/auth/refresh')).status).toBe(401);
+
     expect(
       (
         await api('POST', '/auth/login', {
@@ -447,10 +483,6 @@ describe('login (A2, S3)', () => {
         })
       ).status,
     ).toBe(200);
-
-    expect((await api('POST', '/auth/refresh', { refreshToken: tokens.refreshToken })).status).toBe(
-      401,
-    );
   });
 });
 
@@ -532,21 +564,23 @@ describe('tokens (A2, S2)', () => {
   });
 
   it('rotates refresh tokens and revokes the family on reuse', async () => {
-    const tokens = await onboard();
+    await onboard();
+    const original = refreshCookie();
+    expect(original).toBeTruthy();
 
-    const first = await api<{ data: Tokens }>('POST', '/auth/refresh', {
-      refreshToken: tokens.refreshToken,
-    });
+    const first = await api<{ data: { accessToken: string } }>('POST', '/auth/refresh');
     expect(first.status).toBe(200);
-    expect(first.body.data.refreshToken).not.toBe(tokens.refreshToken);
+    expect(first.body.data.accessToken).toBeTruthy();
+    const rotated = refreshCookie();
+    expect(rotated).toBeTruthy();
+    expect(rotated).not.toBe(original);
 
-    const reuse = await api('POST', '/auth/refresh', { refreshToken: tokens.refreshToken });
-    expect(reuse.status).toBe(401);
+    // Replaying the pre-rotation cookie revokes the whole family.
+    setRefreshCookie(original);
+    expect((await api('POST', '/auth/refresh')).status).toBe(401);
 
-    const invalidated = await api('POST', '/auth/refresh', {
-      refreshToken: first.body.data.refreshToken,
-    });
-    expect(invalidated.status).toBe(401);
+    setRefreshCookie(rotated);
+    expect((await api('POST', '/auth/refresh')).status).toBe(401);
   });
 
   it('rejects unknown refresh tokens', async () => {
@@ -554,13 +588,12 @@ describe('tokens (A2, S2)', () => {
   });
 
   it('revokes the family on logout', async () => {
-    const tokens = await onboard();
-    expect((await api('POST', '/auth/logout', { refreshToken: tokens.refreshToken })).status).toBe(
-      204,
-    );
-    expect((await api('POST', '/auth/refresh', { refreshToken: tokens.refreshToken })).status).toBe(
-      401,
-    );
+    await onboard();
+    const cookie = refreshCookie();
+    expect((await api('POST', '/auth/logout')).status).toBe(204);
+    // The cookie is cleared, but replaying it must still fail server-side.
+    setRefreshCookie(cookie);
+    expect((await api('POST', '/auth/refresh')).status).toBe(401);
   });
 
   it('rate limits per IP address (S3)', async () => {

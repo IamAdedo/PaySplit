@@ -4,7 +4,6 @@ import {
   paystackLegacySignature,
   paystackTimestampedSignature,
   timingSafeEqualHex,
-  verifyMonoWebhook,
   verifyPaystackWebhook,
 } from './index';
 
@@ -176,17 +175,5 @@ describe('verifyPaystackWebhook', () => {
         nowSeconds: NOW,
       }),
     ).toBe(true);
-  });
-});
-
-describe('verifyMonoWebhook', () => {
-  it('accepts the exact secret header', () => {
-    expect(verifyMonoWebhook({ header: 'mono-secret', secret: 'mono-secret' })).toBe(true);
-  });
-
-  it('rejects a wrong or missing header', () => {
-    expect(verifyMonoWebhook({ header: 'wrong', secret: 'mono-secret' })).toBe(false);
-    expect(verifyMonoWebhook({ secret: 'mono-secret' })).toBe(false);
-    expect(verifyMonoWebhook({ header: 'mono-secret!', secret: 'mono-secret' })).toBe(false);
   });
 });

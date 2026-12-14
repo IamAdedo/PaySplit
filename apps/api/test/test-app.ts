@@ -24,7 +24,49 @@ export const CREDENTIALS = {
   password: 'correct-horse-battery',
 };
 
-export type Tokens = { accessToken: string; refreshToken: string };
+export type Tokens = { accessToken: string };
+
+const cookieJar = new Map<string, string>();
+
+/** The current refresh cookie, as a browser would hold it (HttpOnly from JS). */
+export function refreshCookie(): string | undefined {
+  return cookieJar.get('paysplit_refresh');
+}
+
+/** Replaces the refresh cookie, used to replay an older token in tests. */
+export function setRefreshCookie(value: string | undefined): void {
+  if (value) {
+    cookieJar.set('paysplit_refresh', value);
+  } else {
+    cookieJar.delete('paysplit_refresh');
+  }
+}
+
+function cookieHeader(): string | undefined {
+  if (cookieJar.size === 0) {
+    return undefined;
+  }
+  return [...cookieJar].map(([name, value]) => `${name}=${value}`).join('; ');
+}
+
+function absorbSetCookie(headers: Record<string, unknown>): void {
+  const raw = headers['set-cookie'];
+  const values = Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : [];
+  for (const value of values) {
+    const [pair, ...attributes] = value.split(';');
+    if (!pair) continue;
+    const separator = pair.indexOf('=');
+    if (separator === -1) continue;
+    const name = pair.slice(0, separator).trim();
+    const cookieValue = pair.slice(separator + 1).trim();
+    const expired = attributes.some((attribute) => /^\s*max-age=0\s*$/i.test(attribute));
+    if (expired || !cookieValue) {
+      cookieJar.delete(name);
+    } else {
+      cookieJar.set(name, decodeURIComponent(cookieValue));
+    }
+  }
+}
 
 export type TestContext = {
   app: NestFastifyApplication;
@@ -43,7 +85,6 @@ export async function createTestContext(): Promise<TestContext> {
   process.env.JWT_ACCESS_SECRET = 'test-access-secret';
   process.env.FIELD_ENCRYPTION_KEY = 'test-field-encryption-key';
   process.env.PAYSTACK_WEBHOOK_SIGNING_SECRET = 'test-paystack-webhook-secret';
-  process.env.MONO_WEBHOOK_SECRET = 'test-mono-webhook-secret';
   process.env.DOJAH_WEBHOOK_SECRET = 'test-dojah-webhook-secret';
 
   const fakeProvider = buildFakeProvider();
@@ -83,6 +124,7 @@ export async function destroyTestContext(context: TestContext): Promise<void> {
 export async function resetTestState(context: TestContext): Promise<void> {
   context.limiter.reset();
   stepUpCache.clear();
+  cookieJar.clear();
   await context.prisma.$executeRawUnsafe(
     'TRUNCATE TABLE "users", "provider_events", "idempotency_keys", "admin_users", "audit_log", "system_settings" CASCADE',
   );
@@ -96,8 +138,12 @@ export const api = async <T = Record<string, unknown>>(
   payload?: unknown,
   accessToken?: string,
   extraHeaders: Record<string, string> = {},
-): Promise<{ status: number; body: T }> => {
+): Promise<{ status: number; body: T; headers: Record<string, unknown> }> => {
   const headers: Record<string, string> = { ...extraHeaders };
+  const jar = cookieHeader();
+  if (jar) {
+    headers.cookie = jar;
+  }
   if (accessToken !== undefined) {
     headers.authorization = `Bearer ${accessToken}`;
     if (requiresStepUp(method, url)) {
@@ -110,9 +156,11 @@ export const api = async <T = Record<string, unknown>>(
     ...(payload === undefined ? {} : { payload: payload as object }),
     ...(Object.keys(headers).length === 0 ? {} : { headers }),
   });
+  absorbSetCookie(response.headers as Record<string, unknown>);
   return {
     status: response.statusCode,
     body: (response.body ? JSON.parse(response.body) : undefined) as T,
+    headers: response.headers as Record<string, unknown>,
   };
 };
 

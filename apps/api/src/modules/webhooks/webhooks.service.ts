@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { verifyDojahWebhook, verifyMonoWebhook, verifyPaystackWebhook } from '@paysplit/providers';
+import { verifyDojahWebhook, verifyPaystackWebhook } from '@paysplit/providers';
 
 import { PrismaService } from '../../prisma.service';
 
@@ -51,10 +51,16 @@ export class WebhooksService {
     if (!input.rawBody) {
       throw new BadRequestException('raw body is required');
     }
-    const secret = this.secret('PAYSTACK_WEBHOOK_SIGNING_SECRET', 'dev-paystack-webhook-secret');
-    // The deprecated X-Paystack-Signature is keyed with the account secret key.
-    // Outside production it falls back to the signing secret (fake provider).
-    const legacySecret = process.env.PAYSTACK_SECRET_KEY ?? (isProduction() ? undefined : secret);
+    // Either the dedicated `whsec_` signing secret (Paystack-Signature) or the
+    // account secret key (legacy X-Paystack-Signature) can authenticate.
+    const signingSecret = process.env.PAYSTACK_WEBHOOK_SIGNING_SECRET;
+    const secretKey = process.env.PAYSTACK_SECRET_KEY;
+    if (!signingSecret && !secretKey && isProduction()) {
+      throw new ServiceUnavailableException('Paystack webhook secret is not configured');
+    }
+    const secret = signingSecret ?? secretKey ?? 'dev-paystack-webhook-secret';
+    // Outside production the dev default also verifies the legacy header.
+    const legacySecret = secretKey ?? (isProduction() ? undefined : secret);
     const valid = verifyPaystackWebhook({
       rawBody: input.rawBody,
       secret,
@@ -162,25 +168,6 @@ export class WebhooksService {
         },
       });
     });
-  }
-
-  /**
-   * Verifies and stores a Mono webhook. The secret header authenticates the
-   * call but the body is only a "data refreshed" trigger (amounts untrusted).
-   */
-  async handleMono(input: {
-    rawBody?: Buffer;
-    secret?: string;
-    payload?: unknown;
-  }): Promise<WebhookReceipt> {
-    const secret = this.secret('MONO_WEBHOOK_SECRET', 'dev-mono-webhook-secret');
-    if (!verifyMonoWebhook({ header: input.secret, secret })) {
-      throw new UnauthorizedException('invalid webhook secret');
-    }
-
-    const payload = this.parse(input.rawBody, input.payload);
-    const rawBody = input.rawBody ?? Buffer.from(JSON.stringify(payload));
-    return this.store('mono', this.eventType(payload), payload, rawBody);
   }
 
   /**

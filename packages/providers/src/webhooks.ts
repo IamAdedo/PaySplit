@@ -105,17 +105,6 @@ export function verifyPaystackWebhook(input: PaystackWebhookVerification): boole
   return false;
 }
 
-/**
- * Verifies Mono's webhook: a plain-text shared secret header with no body
- * signature, compared in constant time.
- */
-export function verifyMonoWebhook(input: { header?: string; secret: string }): boolean {
-  if (!input.header) {
-    return false;
-  }
-  return constantTimeEquals(Buffer.from(input.header), Buffer.from(input.secret));
-}
-
 export type DojahWebhookVerification = {
   rawBody: string | Buffer;
   /** `x-dojah-signature`: hex HMAC-SHA256 of the raw body, keyed with the webhook secret. */

@@ -85,7 +85,6 @@ export type KycResultRecord = { verified: boolean; legalName: string | null };
 export type WebhookTarget = {
   url: string;
   paystackSecret: string;
-  monoSecret: string;
 };
 
 export type FakeProviderState = {

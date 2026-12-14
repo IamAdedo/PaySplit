@@ -69,7 +69,7 @@ export const stepUpVerifySchema = z.object({
 export type StepUpVerifyInput = z.infer<typeof stepUpVerifySchema>;
 
 export const refreshTokenSchema = z.object({
-  refreshToken: z.string().min(1, 'refreshToken is required'),
+  refreshToken: z.string().min(1, 'refreshToken is required').optional(),
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;

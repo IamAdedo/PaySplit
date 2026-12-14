@@ -12,10 +12,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const signOut = useMutation({
     mutationFn: async () => {
-      const tokens = tokenStorage.get();
-      if (tokens) {
-        await api.logout(tokens.refreshToken);
-      }
+      await api.logout();
     },
     onSettled: () => {
       tokenStorage.clear();

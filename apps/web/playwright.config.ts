@@ -36,7 +36,6 @@ export default defineConfig({
         FIELD_ENCRYPTION_KEY: 'e2e-field-encryption-key',
         FAKE_PROVIDER_URL,
         PAYSTACK_WEBHOOK_SIGNING_SECRET: 'e2e-webhook-secret',
-        MONO_WEBHOOK_SECRET: 'e2e-mono-secret',
       },
     },
     {

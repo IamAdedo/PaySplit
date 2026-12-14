@@ -57,7 +57,7 @@ export interface KycProvider {
   matchName(input: { firstName: string; lastName: string; bvn: string }): Promise<NameMatchResult>;
 }
 
-/** Bank feed access (Mono Connect in `real` mode, v2). */
+/** Bank feed access (an open-banking adapter in `real` mode, v2). */
 export interface BankDataProvider {
   link(input: { userId: string }): Promise<{ linkUrl: string; reference: string }>;
   listTransactions(input: { accountRef: string; since: string }): Promise<BankTransaction[]>;

@@ -2,7 +2,9 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '/api/v1';
 
 export type AuthTokens = {
   accessToken: string;
-  refreshToken: string;
+  /** Legacy fields, never persisted by the web client. */
+  refreshToken?: string;
+  refreshTokenExpiresAt?: string;
   tokenType: 'Bearer';
   expiresInSeconds: number;
 };
@@ -102,6 +104,73 @@ function waitForStepUp(): Promise<void> {
   });
 }
 
+const TOKENS_KEY = 'paysplit.tokens';
+/** Short-lived step-up proof, deliberately never persisted. */
+let stepUpToken: string | null = null;
+
+function isAuthPath(path: string): boolean {
+  return path.startsWith('/auth/');
+}
+
+function legacyRefreshToken(): string | undefined {
+  if (typeof window === 'undefined') {
+    return undefined;
+  }
+  try {
+    const raw = window.localStorage.getItem(TOKENS_KEY);
+    if (!raw) {
+      return undefined;
+    }
+    return (JSON.parse(raw) as { refreshToken?: string }).refreshToken;
+  } catch {
+    return undefined;
+  }
+}
+
+let refreshPromise: Promise<boolean> | null = null;
+
+/**
+ * Silently renews the session from the HttpOnly refresh cookie. Single-flight:
+ * the refresh token rotates, and two parallel refreshes would look like token
+ * reuse and revoke the whole family.
+ */
+export function ensureSession(): Promise<boolean> {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+  refreshPromise = (async () => {
+    try {
+      // One-time migration for sessions created before the cookie existed.
+      const legacy = legacyRefreshToken();
+      const response = await fetch(`${API_URL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(legacy ? { refreshToken: legacy } : {}),
+      });
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem(TOKENS_KEY);
+      }
+      if (!response.ok) {
+        tokenStorage.clear();
+        return false;
+      }
+      const payload = (await response.json()) as { data?: AuthTokens };
+      if (!payload.data?.accessToken) {
+        tokenStorage.clear();
+        return false;
+      }
+      tokenStorage.set(payload.data);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
+}
+
 async function request<T>(
   path: string,
   options: {
@@ -112,10 +181,9 @@ async function request<T>(
   } = {},
 ): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
-    const stepUpToken =
-      typeof window === 'undefined' ? null : window.localStorage.getItem('paysplit.stepUp');
     const response = await fetch(`${API_URL}${path}`, {
       method: options.method ?? 'GET',
+      credentials: 'include',
       headers: {
         ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
         ...(options.accessToken ? { authorization: `Bearer ${options.accessToken}` } : {}),
@@ -136,6 +204,12 @@ async function request<T>(
         await waitForStepUp();
         continue;
       }
+      // Expired access token: renew from the cookie and replay once.
+      if (response.status === 401 && attempt === 0 && !isAuthPath(path)) {
+        if (await ensureSession()) {
+          continue;
+        }
+      }
       throw new ApiError(response.status, message);
     }
     return payload as T;
@@ -143,17 +217,23 @@ async function request<T>(
 }
 
 async function requestText(path: string, options: { accessToken?: string } = {}): Promise<string> {
-  const response = await fetch(`${API_URL}${path}`, {
-    headers: options.accessToken ? { authorization: `Bearer ${options.accessToken}` } : {},
-  });
-  const text = await response.text();
-  if (!response.ok) {
-    throw new ApiError(
-      response.status,
-      extractMessage(parseJsonSafe(text)) ?? `Request failed with status ${response.status}`,
-    );
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(`${API_URL}${path}`, {
+      credentials: 'include',
+      headers: options.accessToken ? { authorization: `Bearer ${options.accessToken}` } : {},
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      if (response.status === 401 && attempt === 0 && (await ensureSession())) {
+        continue;
+      }
+      throw new ApiError(
+        response.status,
+        extractMessage(parseJsonSafe(text)) ?? `Request failed with status ${response.status}`,
+      );
+    }
+    return text;
   }
-  return text;
 }
 
 export const tokenStorage = {
@@ -161,18 +241,44 @@ export const tokenStorage = {
     if (typeof window === 'undefined') {
       return null;
     }
-    const raw = window.localStorage.getItem('paysplit.tokens');
-    return raw ? (JSON.parse(raw) as AuthTokens) : null;
+    const raw = window.sessionStorage.getItem(TOKENS_KEY);
+    if (!raw) {
+      return null;
+    }
+    try {
+      return JSON.parse(raw) as AuthTokens;
+    } catch {
+      return null;
+    }
   },
+  /** Persists only the short-lived access token; the refresh token is a cookie. */
   set(tokens: AuthTokens): void {
-    window.localStorage.setItem('paysplit.tokens', JSON.stringify(tokens));
+    if (typeof window === 'undefined') {
+      return;
+    }
+    window.sessionStorage.setItem(
+      TOKENS_KEY,
+      JSON.stringify({
+        accessToken: tokens.accessToken,
+        tokenType: tokens.tokenType,
+        expiresInSeconds: tokens.expiresInSeconds,
+      }),
+    );
   },
   clear(): void {
-    window.localStorage.removeItem('paysplit.tokens');
+    if (typeof window === 'undefined') {
+      return;
+    }
+    window.sessionStorage.removeItem(TOKENS_KEY);
+    window.localStorage.removeItem(TOKENS_KEY);
     window.localStorage.removeItem('paysplit.stepUp');
+    stepUpToken = null;
   },
   setStepUp(token: string): void {
-    window.localStorage.setItem('paysplit.stepUp', token);
+    stepUpToken = token;
+  },
+  getStepUp(): string | null {
+    return stepUpToken;
   },
   getSetupToken(): string | null {
     if (typeof window === 'undefined') {
@@ -239,8 +345,7 @@ export const api = {
     }),
   resetPassword: (body: { email: string; code: string; password: string }) =>
     request<void>('/auth/reset-password', { method: 'POST', body }),
-  logout: (refreshToken: string) =>
-    request<void>('/auth/logout', { method: 'POST', body: { refreshToken } }),
+  logout: () => request<void>('/auth/logout', { method: 'POST', body: {} }),
   me: (accessToken: string) => request<{ data: AuthUser }>('/me', { accessToken }),
   banks: () => request<{ data: Array<{ code: string; name: string }> }>('/banks'),
   createBankLink: (accessToken: string, body: { bankCode: string; accountNumber: string }) =>
