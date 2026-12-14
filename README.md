@@ -147,5 +147,5 @@ Environment variables are listed in `apps/api/.env.example` and configured per s
 
 ## Documentation
 
-- `docs/TOOL_CHOICES.md` - every tool/framework/platform choice and why.
-- `docs/openapi.json` - generated OpenAPI document for every API route.
+- `[docs/TOOL_CHOICES.md](https://github.com/IamAdedo/PaySplit/blob/main/docs/TOOL_CHOICES.md)` - every tool/framework/platform choice and why.
+- `[https://github.com/IamAdedo/PaySplit/blob/main/docs/docs/openapi.json](docs/openapi.json)` - generated OpenAPI document for every API route.
