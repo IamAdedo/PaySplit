@@ -215,7 +215,6 @@ function bundleDistForVercel() {
       '@grpc/grpc-js',
       '@grpc/proto-loader',
       'redis',
-      'ioredis',
     ],
   });
 
