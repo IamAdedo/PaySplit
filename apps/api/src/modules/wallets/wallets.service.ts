@@ -4,12 +4,16 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
-import type { Wallet } from '@prisma/client';
+import type { Prisma, Wallet } from '@prisma/client';
 import type { WalletCreateInput, WalletMoveInput, WalletUpdateInput } from '@paysplit/shared';
 import { randomUUID } from 'node:crypto';
 
+import { killSwitchEnabled } from '../../common/kill-switch';
 import { PrismaService } from '../../prisma.service';
+
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9-]{8,100}$/;
 
 export type WalletView = {
   id: string;
@@ -71,34 +75,101 @@ export class WalletsService {
    * Requests an internal movement from the wallet back to the salary account
    * (PRD v2 FR-11). The worker posts the ledger entries; the reference is
    * persisted before any processing.
+   *
+   * The request is serialized on the wallet row and reserves funds already
+   * held by pending movements, so two concurrent requests can never overdraw
+   * the wallet. The Idempotency-Key makes a retried request replay the first
+   * result instead of creating a second movement.
    */
   async moveToSalary(
     userId: string,
     walletId: string,
     input: WalletMoveInput,
+    idempotencyKey?: string,
   ): Promise<{ id: string; reference: string; amountKobo: number; status: string }> {
+    if (!idempotencyKey || !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
+      throw new BadRequestException('a valid Idempotency-Key header is required');
+    }
+    if (await killSwitchEnabled(this.prisma)) {
+      throw new ServiceUnavailableException('money movement is temporarily paused');
+    }
     await this.findOwned(userId, walletId);
-    const balance = await this.balanceKobo(walletId);
-    if (input.amountKobo > balance) {
-      throw new BadRequestException('amount exceeds the wallet balance');
+
+    const scope = `wallet.move:${userId}`;
+    const where = { scope_key: { scope, key: idempotencyKey } };
+    const existing = await this.prisma.idempotencyKey.findUnique({ where });
+    if (existing?.response) {
+      return existing.response as {
+        id: string;
+        reference: string;
+        amountKobo: number;
+        status: string;
+      };
     }
 
-    const movement = await this.prisma.walletMovement.create({
-      data: {
-        walletId,
-        userId,
-        amountKobo: BigInt(input.amountKobo),
-        direction: 'to_salary',
-        reference: `wmv_${randomUUID()}`,
-        status: 'pending',
-      },
-    });
-    return {
-      id: movement.id,
-      reference: movement.reference,
-      amountKobo: Number(movement.amountKobo),
-      status: movement.status,
-    };
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // One lock per wallet serializes concurrent move requests.
+        await tx.$queryRaw`
+          SELECT "id" FROM "wallets"
+          WHERE "id" = ${walletId}::uuid AND "user_id" = ${userId}::uuid
+          FOR UPDATE
+        `;
+        const balance = await this.balanceKobo(walletId, tx);
+        const pending = await tx.walletMovement.aggregate({
+          where: {
+            walletId,
+            direction: 'to_salary',
+            status: { in: ['pending', 'processing'] },
+          },
+          _sum: { amountKobo: true },
+        });
+        const available = balance - Number(pending._sum.amountKobo ?? 0n);
+        if (input.amountKobo > available) {
+          throw new BadRequestException('amount exceeds the available wallet balance');
+        }
+
+        await tx.idempotencyKey.create({
+          data: {
+            scope,
+            key: idempotencyKey,
+            requestHash: `wallet-move:${walletId}:${input.amountKobo}`,
+          },
+        });
+        const movement = await tx.walletMovement.create({
+          data: {
+            walletId,
+            userId,
+            amountKobo: BigInt(input.amountKobo),
+            direction: 'to_salary',
+            reference: `wmv_${randomUUID()}`,
+            status: 'pending',
+          },
+        });
+        const result = {
+          id: movement.id,
+          reference: movement.reference,
+          amountKobo: Number(movement.amountKobo),
+          status: movement.status,
+        };
+        await tx.idempotencyKey.update({ where, data: { response: result } });
+        return result;
+      });
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code !== 'P2002') {
+        throw error;
+      }
+      const claimed = await this.prisma.idempotencyKey.findUnique({ where });
+      if (claimed?.response) {
+        return claimed.response as {
+          id: string;
+          reference: string;
+          amountKobo: number;
+          status: string;
+        };
+      }
+      throw new ConflictException('a request with this Idempotency-Key is already in progress');
+    }
   }
 
   async remove(userId: string, walletId: string): Promise<void> {
@@ -120,14 +191,17 @@ export class WalletsService {
     return wallet;
   }
 
-  private async balanceKobo(walletId: string): Promise<number> {
-    const account = await this.prisma.ledgerAccount.findUnique({
+  private async balanceKobo(
+    walletId: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<number> {
+    const account = await db.ledgerAccount.findUnique({
       where: { code: `ext:wallet:${walletId}` },
     });
     if (!account) {
       return 0;
     }
-    const sum = await this.prisma.ledgerEntry.aggregate({
+    const sum = await db.ledgerEntry.aggregate({
       where: { accountId: account.id },
       _sum: { amountKobo: true },
     });

@@ -91,7 +91,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         JSON.stringify({
           error: {
             code: 'SERVER_ERROR',
-            message: err instanceof Error ? err.message : 'Internal server error',
+            // Never expose internal error messages or stack details.
+            message: 'Internal server error',
           },
         }),
       );

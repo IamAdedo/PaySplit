@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { LedgerTransactionDraft } from '@paysplit/ledger';
 
 /** Upserts a ledger account by code and returns its id. */
@@ -39,4 +39,59 @@ export async function postLedger(
       entries: { create: entries },
     },
   });
+}
+
+export type LedgerPostOutcome = 'posted' | 'already_posted' | 'conflict';
+
+function netByAccount(entries: Array<{ code: string; amountKobo: bigint }>): Map<string, bigint> {
+  const net = new Map<string, bigint>();
+  for (const entry of entries) {
+    net.set(entry.code, (net.get(entry.code) ?? 0n) + entry.amountKobo);
+  }
+  return net;
+}
+
+/**
+ * Posts a ledger draft at most once. A retry after a crash sees the existing
+ * transaction by idempotency key: if the entries are identical it is a no-op,
+ * and if they differ it reports a conflict instead of silently accepting the
+ * wrong posting.
+ */
+export async function postLedgerOnce(
+  tx: Prisma.TransactionClient,
+  draft: LedgerTransactionDraft,
+): Promise<LedgerPostOutcome> {
+  const existing = await tx.ledgerTransaction.findUnique({
+    where: { idempotencyKey: draft.idempotencyKey },
+    include: { entries: { include: { account: true } } },
+  });
+  if (existing) {
+    const expected = netByAccount(
+      draft.entries.map((entry) => ({
+        code: entry.accountCode,
+        amountKobo: BigInt(entry.amountKobo),
+      })),
+    );
+    const actual = netByAccount(
+      existing.entries.map((entry) => ({
+        code: entry.account.code,
+        amountKobo: entry.amountKobo,
+      })),
+    );
+    const same =
+      expected.size === actual.size &&
+      [...expected].every(([code, amount]) => actual.get(code) === amount);
+    return same ? 'already_posted' : 'conflict';
+  }
+
+  try {
+    await postLedger(tx, draft);
+    return 'posted';
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      // A concurrent worker posted the same key between our read and write.
+      return 'already_posted';
+    }
+    throw error;
+  }
 }

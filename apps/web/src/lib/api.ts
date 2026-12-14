@@ -71,36 +71,75 @@ function parseJsonSafe(text: string): unknown {
   }
 }
 
+export const STEP_UP_REQUIRED_EVENT = 'paysplit:step-up-required';
+
+type StepUpWaiter = { resolve: () => void; reject: (error: Error) => void };
+let stepUpWaiters: StepUpWaiter[] = [];
+
+/** Called by the global step-up prompt once the user verifies or cancels. */
+export function settleStepUp(verified: boolean): void {
+  const waiters = stepUpWaiters;
+  stepUpWaiters = [];
+  for (const waiter of waiters) {
+    if (verified) {
+      waiter.resolve();
+    } else {
+      waiter.reject(new ApiError(403, 'step-up verification cancelled'));
+    }
+  }
+}
+
+/** Suspends a request until the app-level step-up prompt finishes. */
+function waitForStepUp(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new ApiError(403, 'step-up verification required'));
+  }
+  return new Promise<void>((resolve, reject) => {
+    stepUpWaiters.push({ resolve, reject });
+    if (stepUpWaiters.length === 1) {
+      window.dispatchEvent(new Event(STEP_UP_REQUIRED_EVENT));
+    }
+  });
+}
+
 async function request<T>(
   path: string,
   options: {
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;
     accessToken?: string;
+    headers?: Record<string, string>;
   } = {},
 ): Promise<T> {
-  const stepUpToken =
-    typeof window === 'undefined' ? null : window.localStorage.getItem('paysplit.stepUp');
-  const response = await fetch(`${API_URL}${path}`, {
-    method: options.method ?? 'GET',
-    headers: {
-      ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...(options.accessToken ? { authorization: `Bearer ${options.accessToken}` } : {}),
-      ...(stepUpToken ? { 'x-step-up-token': stepUpToken } : {}),
-    },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  });
+  for (let attempt = 0; ; attempt += 1) {
+    const stepUpToken =
+      typeof window === 'undefined' ? null : window.localStorage.getItem('paysplit.stepUp');
+    const response = await fetch(`${API_URL}${path}`, {
+      method: options.method ?? 'GET',
+      headers: {
+        ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(options.accessToken ? { authorization: `Bearer ${options.accessToken}` } : {}),
+        ...(stepUpToken ? { 'x-step-up-token': stepUpToken } : {}),
+        ...options.headers,
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
 
-  const text = await response.text();
-  const payload = parseJsonSafe(text);
+    const text = await response.text();
+    const payload = parseJsonSafe(text);
 
-  if (!response.ok) {
-    throw new ApiError(
-      response.status,
-      extractMessage(payload) ?? `Request failed with status ${response.status}`,
-    );
+    if (!response.ok) {
+      const message = extractMessage(payload) ?? `Request failed with status ${response.status}`;
+      // A sensitive action needs a fresh OTP: ask the global prompt, then retry
+      // once with the step-up token it stores.
+      if (response.status === 403 && attempt === 0 && /step-up/i.test(message)) {
+        await waitForStepUp();
+        continue;
+      }
+      throw new ApiError(response.status, message);
+    }
+    return payload as T;
   }
-  return payload as T;
 }
 
 async function requestText(path: string, options: { accessToken?: string } = {}): Promise<string> {
@@ -258,10 +297,20 @@ export const api = {
       body,
       accessToken,
     }),
-  moveWalletFunds: (accessToken: string, id: string, body: { amountKobo: number }) =>
+  moveWalletFunds: (
+    accessToken: string,
+    id: string,
+    body: { amountKobo: number },
+    idempotencyKey: string = globalThis.crypto.randomUUID(),
+  ) =>
     request<{ data: { id: string; reference: string; amountKobo: number; status: string } }>(
       `/wallets/${id}/move-to-salary`,
-      { method: 'POST', body, accessToken },
+      {
+        method: 'POST',
+        body,
+        accessToken,
+        headers: { 'idempotency-key': idempotencyKey },
+      },
     ),
   deleteWallet: (accessToken: string, id: string) =>
     request<void>(`/wallets/${id}`, { method: 'DELETE', accessToken }),

@@ -39,3 +39,4 @@ docs/PaySplit-PRD-*.md
 docs/prd-v1.2-delta.md
 docs/assumptions.md
 docs/TECHNICAL_QA.md
+.env*

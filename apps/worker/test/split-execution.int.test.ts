@@ -3,7 +3,12 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { WorkerDeps } from '../src/deps';
-import { executeSplit } from '../src/split-executor';
+import {
+  executeSplit,
+  recoverUnfinishedSplits,
+  runSplitOnExecution,
+  unallocatedSalaryKobo,
+} from '../src/split-executor';
 import {
   buildTestDeps,
   createTestPrisma,
@@ -235,5 +240,164 @@ describe('split execution (PRD v2 §6.6)', () => {
       where: { id: result.executionId },
     });
     expect(execution.remainderKobo).toBe(60_000_000n);
+  });
+
+  it('is unique per funding source', async () => {
+    const { user } = await seedSplit({ walletFixed: 5_000_000n });
+    const first = await executeSplit(deps, {
+      userId: user.id,
+      salaryKobo: 60_000_000,
+      trigger: 'automatic',
+      sourceKey: 'payin:test-source',
+    });
+    const second = await executeSplit(deps, {
+      userId: user.id,
+      salaryKobo: 60_000_000,
+      trigger: 'automatic',
+      sourceKey: 'payin:test-source',
+    });
+    expect(second.duplicate).toBe(true);
+    expect(second.executionId).toBe(first.executionId);
+    expect(await prisma.splitExecution.count()).toBe(1);
+  });
+
+  it('resumes an execution that crashed after being marked processing', async () => {
+    const { user, wallet } = await seedSplit({ walletFixed: 5_000_000n });
+    const rule = await prisma.splitRule.findFirstOrThrow({ where: { userId: user.id } });
+    const execution = await prisma.splitExecution.create({
+      data: {
+        userId: user.id,
+        trigger: 'manual',
+        salaryKobo: 60_000_000n,
+        availableKobo: 60_000_000n,
+        totalAllocatedKobo: 5_000_000n,
+        remainderKobo: 55_000_000n,
+        status: 'processing',
+      },
+    });
+    const line = await prisma.splitExecutionLine.create({
+      data: {
+        executionId: execution.id,
+        ruleId: rule.id,
+        walletId: wallet.id,
+        requestedKobo: 5_000_000n,
+        allocatedKobo: 5_000_000n,
+        availableKobo: 60_000_000n,
+        status: 'wallet_pending',
+      },
+    });
+
+    expect(await runSplitOnExecution(deps, execution.id, 60_000_000, 60_000_000)).toBe(
+      'successful',
+    );
+    // A second pass must not post the allocation twice.
+    await runSplitOnExecution(deps, execution.id, 60_000_000, 60_000_000);
+    expect(
+      await prisma.ledgerTransaction.count({
+        where: { idempotencyKey: `split:${execution.id}:${line.id}` },
+      }),
+    ).toBe(1);
+    expect(await accountNet(`ext:wallet:${wallet.id}`)).toBe(5_000_000n);
+  });
+
+  it('posts a pending beneficiary transfer once the provider reports success', async () => {
+    const { user, beneficiary } = await seedSplit({ beneficiaryPercent: 1000 });
+    const rule = await prisma.splitRule.findFirstOrThrow({ where: { userId: user.id } });
+    const reference = 'spl_pending_test_1';
+    const execution = await prisma.splitExecution.create({
+      data: {
+        userId: user.id,
+        trigger: 'manual',
+        salaryKobo: 60_000_000n,
+        availableKobo: 60_000_000n,
+        totalAllocatedKobo: 6_000_000n,
+        remainderKobo: 54_000_000n,
+        status: 'processing',
+      },
+    });
+    await prisma.splitExecutionLine.create({
+      data: {
+        executionId: execution.id,
+        ruleId: rule.id,
+        beneficiaryId: beneficiary.id,
+        requestedKobo: 6_000_000n,
+        allocatedKobo: 6_000_000n,
+        availableKobo: 60_000_000n,
+        status: 'transfer_pending',
+        transferReference: reference,
+        attempts: 1,
+        lastAttemptAt: deps.now(),
+      },
+    });
+    // The transfer already exists at the provider and is still pending
+    // locally; the provider now reports it as successful.
+    const recipient = await fakeProvider.inject({
+      method: 'POST',
+      url: '/transferrecipient',
+      payload: { name: 'MOTHER', account_number: '0123456789', bank_code: '058' },
+    });
+    const recipientCode = (recipient.json() as { data: { recipient_code: string } }).data
+      .recipient_code;
+    await fakeProvider.inject({
+      method: 'POST',
+      url: '/transfer',
+      payload: { recipient: recipientCode, amount: 6_000_000, reference },
+    });
+
+    expect(await runSplitOnExecution(deps, execution.id, 60_000_000, 60_000_000)).toBe(
+      'successful',
+    );
+    expect(await accountNet(`ext:dest:${beneficiary.id}`)).toBe(6_000_000n);
+  });
+
+  it('releases failed transfer funds and retries the line within the window', async () => {
+    await setScenario(fakeProvider, { transfer: 'failed' });
+    const { user, wallet, beneficiary } = await seedSplit({
+      walletFixed: 5_000_000n,
+      beneficiaryPercent: 1000,
+    });
+    const admin = await prisma.adminUser.create({
+      data: { email: 'admin-split@example.test', role: 'admin' },
+    });
+    await prisma.adminSalaryPayin.create({
+      data: {
+        adminId: admin.id,
+        userId: user.id,
+        amountKobo: 60_000_000n,
+        reference: `pyin_${Date.now()}`,
+        status: 'confirmed',
+      },
+    });
+
+    const result = await executeSplit(deps, {
+      userId: user.id,
+      salaryKobo: 60_000_000,
+      trigger: 'automatic',
+    });
+    expect(result.status).toBe('partially_completed');
+    // The wallet allocation (5m) stays reserved; the failed 6m transfer is
+    // available again instead of disappearing.
+    expect(await unallocatedSalaryKobo(deps, user.id)).toBe(55_000_000);
+
+    const failedLine = await prisma.splitExecutionLine.findFirstOrThrow({
+      where: { executionId: result.executionId, beneficiaryId: beneficiary.id },
+    });
+    expect(failedLine.status).toBe('transfer_failed');
+    expect(failedLine.transferReference).toBeTruthy();
+
+    await fakeProvider.inject({
+      method: 'POST',
+      url: '/__admin/transfer/status',
+      payload: { reference: failedLine.transferReference, status: 'success' },
+    });
+    await recoverUnfinishedSplits(deps);
+
+    const retried = await prisma.splitExecutionLine.findUniqueOrThrow({
+      where: { id: failedLine.id },
+    });
+    expect(retried.status).toBe('success');
+    expect(await accountNet(`ext:dest:${beneficiary.id}`)).toBe(6_000_000n);
+    expect(await unallocatedSalaryKobo(deps, user.id)).toBe(49_000_000);
+    expect(await accountNet(`ext:wallet:${wallet.id}`)).toBe(5_000_000n);
   });
 });

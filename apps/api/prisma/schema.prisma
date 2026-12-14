@@ -370,13 +370,16 @@ model DetectionLog {
 }
 
 model AdminUser {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  email        String   @unique
-  role         String
-  passwordHash String?  @map("password_hash")
-  mfaSecretEnc String?  @map("mfa_secret_enc")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  email               String    @unique
+  role                String
+  passwordHash        String?   @map("password_hash")
+  mfaSecretEnc        String?   @map("mfa_secret_enc")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(6)
+  lastTotpStep        Int?      @map("last_totp_step")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   salaryPayins AdminSalaryPayin[]
 
@@ -481,6 +484,8 @@ model SplitExecution {
   id                 String   @id @default(uuid(7)) @db.Uuid
   userId             String   @map("user_id") @db.Uuid
   cycleId            String?  @unique @map("cycle_id") @db.Uuid
+  /** Immutable identity of the funding source (for example `payin:<id>`). */
+  sourceKey          String?  @unique @map("source_key")
   trigger            String
   salaryKobo         BigInt   @map("salary_kobo")
   availableKobo      BigInt   @map("available_kobo")
@@ -509,6 +514,9 @@ model SplitExecutionLine {
   availableKobo     BigInt   @map("available_kobo")
   status            String
   transferReference String?  @unique @map("transfer_reference")
+  attempts          Int      @default(0)
+  lastAttemptAt     DateTime? @map("last_attempt_at") @db.Timestamptz(6)
+  failureReason     String?  @map("failure_reason")
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   execution   SplitExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
@@ -535,6 +543,7 @@ model WalletMovement {
   wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
   user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
 
+  @@index([walletId, direction, status])
   @@map("wallet_movements")
 }
 

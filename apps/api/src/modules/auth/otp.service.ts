@@ -59,7 +59,7 @@ export class OtpService {
       orderBy: { createdAt: 'desc' },
     });
     if (!record) {
-      throw new BadRequestException('No pending verification code');
+      throw new BadRequestException('Invalid verification code');
     }
     if (record.lockedUntil && record.lockedUntil > new Date()) {
       throw new HttpException('Too many failed attempts, try again later', HttpStatus.LOCKED);
@@ -69,22 +69,35 @@ export class OtpService {
     }
 
     if (!this.matches(record, userId, code)) {
-      const attempts = record.attempts + 1;
-      await this.prisma.otpCode.update({
+      // Atomic increment: parallel guesses each count, so the attempt limit
+      // cannot be bypassed by firing requests at the same time.
+      const bumped = await this.prisma.otpCode.update({
         where: { id: record.id },
-        data: {
-          attempts,
-          lockedUntil:
-            attempts >= OTP_MAX_ATTEMPTS ? new Date(Date.now() + OTP_LOCK_MS) : record.lockedUntil,
-        },
+        data: { attempts: { increment: 1 } },
       });
+      if (bumped.attempts >= OTP_MAX_ATTEMPTS) {
+        await this.prisma.otpCode.updateMany({
+          where: { id: record.id, lockedUntil: null },
+          data: { lockedUntil: new Date(Date.now() + OTP_LOCK_MS) },
+        });
+      }
       throw new BadRequestException('Invalid verification code');
     }
 
-    await this.prisma.otpCode.update({
-      where: { id: record.id },
+    // Consume conditionally: only one request can win, and a locked or
+    // already-consumed code can never be used.
+    const consumed = await this.prisma.otpCode.updateMany({
+      where: {
+        id: record.id,
+        consumedAt: null,
+        attempts: { lt: OTP_MAX_ATTEMPTS },
+        OR: [{ lockedUntil: null }, { lockedUntil: { lte: new Date() } }],
+      },
       data: { consumedAt: new Date() },
     });
+    if (consumed.count !== 1) {
+      throw new BadRequestException('Invalid verification code');
+    }
   }
 
   private hashCode(userId: string, code: string): string {

@@ -198,12 +198,15 @@ describe('OTP verification (A1)', () => {
     await signup();
     expect((await api('POST', '/auth/resend-otp', { email: CREDENTIALS.email })).status).toBe(200);
     expect((await api('POST', '/auth/resend-otp', { email: CREDENTIALS.email })).status).toBe(200);
-    expect((await api('POST', '/auth/resend-otp', { email: CREDENTIALS.email })).status).toBe(429);
+    // The third resend is over the OTP send limit: the response stays generic
+    // (no account-existence signal) but no new code is created.
+    expect((await api('POST', '/auth/resend-otp', { email: CREDENTIALS.email })).status).toBe(200);
+    expect(await prisma.otpCode.count({ where: { purpose: 'signup' } })).toBe(3);
   });
 
-  it('rejects resends for unknown accounts', async () => {
+  it('does not reveal whether an account exists on resend', async () => {
     expect((await api('POST', '/auth/resend-otp', { email: 'nobody@example.test' })).status).toBe(
-      400,
+      200,
     );
   });
 });
@@ -348,7 +351,9 @@ describe('login (A2, S3)', () => {
       email: CREDENTIALS.email,
       password: CREDENTIALS.password,
     });
-    expect(locked.status).toBe(423);
+    // Same generic answer as a wrong password: the lock must not reveal that
+    // the account exists.
+    expect(locked.status).toBe(401);
   });
 
   it('resets failed attempts on success', async () => {

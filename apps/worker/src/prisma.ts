@@ -21,12 +21,19 @@ function createMockPrisma(): PrismaClient {
 /** Creates a Prisma client for the worker process. */
 export function createPrismaClient(connectionString = process.env.DATABASE_URL): PrismaClient {
   if (!connectionString) {
+    if (process.env.NODE_ENV === 'production') {
+      // Never let a production worker silently run against a no-op database.
+      throw new Error('DATABASE_URL is required in production');
+    }
     console.warn('[AI Studio] DATABASE_URL not set — using mock PrismaClient');
     return createMockPrisma();
   }
   try {
     return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
-  } catch {
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      throw error;
+    }
     console.warn('[AI Studio] Database not connected — using mock PrismaClient');
     return createMockPrisma();
   }

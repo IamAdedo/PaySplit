@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Inject,
@@ -58,8 +59,9 @@ export class WalletsController {
     @CurrentUser() user: AccessTokenPayload,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(walletMoveSchema)) body: WalletMoveInput,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return { data: await this.wallets.moveToSalary(user.sub, id, body) };
+    return { data: await this.wallets.moveToSalary(user.sub, id, body, idempotencyKey) };
   }
 
   @Delete(':id')

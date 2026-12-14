@@ -1,10 +1,20 @@
-import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { allocateSplit } from '@paysplit/shared';
 import type { SplitOutput } from '@paysplit/shared';
 
+import { killSwitchEnabled } from '../../common/kill-switch';
 import { PrismaService } from '../../prisma.service';
 
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9-]{8,100}$/;
+
+/** Line states that still hold salary funds (mirrors the worker's reserve set). */
+const RESERVED_LINE_STATES = ['success', 'wallet_pending', 'transfer_pending'];
 
 export type RunNowPreview = {
   availableKobo: number;
@@ -24,21 +34,24 @@ export type RunNowPreview = {
 export class SplitService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  /** Unallocated salary: confirmed pay-ins minus what previous executions allocated. */
+  /** Unallocated salary: confirmed pay-ins minus what executions still hold. */
   async unallocatedKobo(userId: string): Promise<number> {
     const [received, allocated] = await Promise.all([
       this.prisma.adminSalaryPayin.aggregate({
         where: { userId, status: 'confirmed' },
         _sum: { amountKobo: true },
       }),
-      this.prisma.splitExecution.aggregate({
-        where: { userId, status: { in: ['successful', 'partially_completed'] } },
-        _sum: { totalAllocatedKobo: true },
+      this.prisma.splitExecutionLine.aggregate({
+        where: {
+          execution: { userId },
+          status: { in: RESERVED_LINE_STATES },
+        },
+        _sum: { allocatedKobo: true },
       }),
     ]);
     return Math.max(
       0,
-      Number(received._sum.amountKobo ?? 0n) - Number(allocated._sum.totalAllocatedKobo ?? 0n),
+      Number(received._sum.amountKobo ?? 0n) - Number(allocated._sum.allocatedKobo ?? 0n),
     );
   }
 
@@ -93,6 +106,9 @@ export class SplitService {
   ): Promise<{ executionId: string; status: string }> {
     if (!idempotencyKey || !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
       throw new BadRequestException('a valid Idempotency-Key header is required');
+    }
+    if (await killSwitchEnabled(this.prisma)) {
+      throw new ServiceUnavailableException('money movement is temporarily paused');
     }
 
     // Scoped per user so two people may use the same key.

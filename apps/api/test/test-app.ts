@@ -44,6 +44,7 @@ export async function createTestContext(): Promise<TestContext> {
   process.env.FIELD_ENCRYPTION_KEY = 'test-field-encryption-key';
   process.env.PAYSTACK_WEBHOOK_SIGNING_SECRET = 'test-paystack-webhook-secret';
   process.env.MONO_WEBHOOK_SECRET = 'test-mono-webhook-secret';
+  process.env.DOJAH_WEBHOOK_SECRET = 'test-dojah-webhook-secret';
 
   const fakeProvider = buildFakeProvider();
   await fakeProvider.listen({ port: 0, host: '127.0.0.1' });
@@ -121,7 +122,14 @@ function requiresStepUp(method: string, url: string): boolean {
   return (
     (method === 'POST' && url === '/destinations') ||
     (method === 'DELETE' && url.startsWith('/destinations/')) ||
-    (method === 'PUT' && url === '/plan')
+    (method === 'PUT' && url === '/plan') ||
+    (method === 'POST' && url === '/beneficiaries') ||
+    (method === 'PATCH' && url.startsWith('/beneficiaries/')) ||
+    (method === 'DELETE' && url.startsWith('/beneficiaries/')) ||
+    (method === 'POST' && url === '/split-rules') ||
+    (method === 'PATCH' && url.startsWith('/split-rules/')) ||
+    (method === 'POST' && /^\/split-rules\/[^/]+\/(activate|pause)$/.test(url)) ||
+    (method === 'DELETE' && url.startsWith('/split-rules/'))
   );
 }
 

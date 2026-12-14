@@ -15,12 +15,13 @@ import { adminLoginSchema, adminSalaryPayinSchema, killSwitchSchema } from '@pay
 import type { AdminLoginInput, AdminSalaryPayinInput, KillSwitchInput } from '@paysplit/shared';
 
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import { AuthRateLimitGuard } from '../../common/rate-limit.guard';
 import { AdminGuard } from './admin.guard';
 import type { AdminTokenPayload } from './admin.guard';
 import { AdminService } from './admin.service';
 import { KillSwitchService } from './kill-switch.service';
 
-type AdminRequest = { admin?: AdminTokenPayload };
+type AdminRequest = { admin?: AdminTokenPayload; ip?: string };
 
 @Controller('admin')
 export class AdminController {
@@ -31,8 +32,12 @@ export class AdminController {
 
   @Post('auth/login')
   @HttpCode(HttpStatus.OK)
-  async login(@Body(new ZodValidationPipe(adminLoginSchema)) body: AdminLoginInput) {
-    return { data: await this.admin.login(body) };
+  @UseGuards(AuthRateLimitGuard)
+  async login(
+    @Req() request: AdminRequest,
+    @Body(new ZodValidationPipe(adminLoginSchema)) body: AdminLoginInput,
+  ) {
+    return { data: await this.admin.login(body, request.ip) };
   }
 
   @Get('users')

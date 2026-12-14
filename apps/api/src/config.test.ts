@@ -58,6 +58,7 @@ describe('validateEnv', () => {
       ADMIN_JWT_SECRET: 'b'.repeat(16),
       FIELD_ENCRYPTION_KEY: 'c'.repeat(16),
       APP_ORIGIN: 'https://app.example.test',
+      PROVIDER_MODE: 'real',
     });
     expect(env.NODE_ENV).toBe('production');
   });
@@ -75,8 +76,24 @@ describe('validateEnv', () => {
       FIELD_ENCRYPTION_KEY: 'c'.repeat(16),
       APP_ORIGIN: 'https://app.example.test',
       REDIS_URL: 'redis://localhost:6379',
+      PROVIDER_MODE: 'real',
     });
     expect(env.NODE_ENV).toBe('production');
+  });
+
+  it('refuses the fake provider in production', () => {
+    expect(() =>
+      validateEnv({
+        DATABASE_URL: 'x',
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: 'a'.repeat(16),
+        ADMIN_JWT_SECRET: 'b'.repeat(16),
+        FIELD_ENCRYPTION_KEY: 'c'.repeat(16),
+        APP_ORIGIN: 'https://app.example.test',
+        REDIS_URL: 'redis://localhost:6379',
+        PROVIDER_MODE: 'fake',
+      }),
+    ).toThrow(/PROVIDER_MODE/);
   });
 });
 

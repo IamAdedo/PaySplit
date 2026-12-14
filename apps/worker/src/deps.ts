@@ -40,6 +40,9 @@ export type WorkerDeps = {
 
 /** Builds the worker dependencies from the environment. */
 export function createWorkerDeps(env: NodeJS.ProcessEnv = process.env): WorkerDeps {
+  if (env.NODE_ENV === 'production' && (env.PROVIDER_MODE ?? 'fake') !== 'real') {
+    throw new Error('PROVIDER_MODE must be "real" in production: the fake provider is not allowed');
+  }
   const prisma = createPrismaClient(env.DATABASE_URL);
   const baseUrl = env.FAKE_PROVIDER_URL ?? 'http://localhost:4010';
   const bankData = new HttpBankDataProvider({ baseUrl });

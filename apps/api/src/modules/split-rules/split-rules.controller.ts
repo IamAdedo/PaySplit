@@ -18,6 +18,7 @@ import type { SplitRuleCreateInput, SplitRuleUpdateInput } from '@paysplit/share
 import { CurrentUser } from '../../common/current-user.decorator';
 import { JwtAuthGuard } from '../../common/jwt-auth.guard';
 import type { AccessTokenPayload } from '../../common/jwt-auth.guard';
+import { StepUpGuard } from '../../common/step-up.guard';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { SplitRulesService } from './split-rules.service';
 
@@ -27,6 +28,7 @@ export class SplitRulesController {
   constructor(@Inject(SplitRulesService) private readonly splitRules: SplitRulesService) {}
 
   @Post()
+  @UseGuards(StepUpGuard)
   async create(
     @CurrentUser() user: AccessTokenPayload,
     @Body(new ZodValidationPipe(splitRuleCreateSchema)) body: SplitRuleCreateInput,
@@ -45,6 +47,7 @@ export class SplitRulesController {
   }
 
   @Patch(':id')
+  @UseGuards(StepUpGuard)
   async update(
     @CurrentUser() user: AccessTokenPayload,
     @Param('id') id: string,
@@ -55,18 +58,21 @@ export class SplitRulesController {
 
   @Post(':id/activate')
   @HttpCode(HttpStatus.OK)
+  @UseGuards(StepUpGuard)
   async activate(@CurrentUser() user: AccessTokenPayload, @Param('id') id: string) {
     return { data: await this.splitRules.activate(user.sub, id) };
   }
 
   @Post(':id/pause')
   @HttpCode(HttpStatus.OK)
+  @UseGuards(StepUpGuard)
   async pause(@CurrentUser() user: AccessTokenPayload, @Param('id') id: string) {
     return { data: await this.splitRules.pause(user.sub, id) };
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(StepUpGuard)
   async remove(@CurrentUser() user: AccessTokenPayload, @Param('id') id: string): Promise<void> {
     await this.splitRules.remove(user.sub, id);
   }

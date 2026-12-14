@@ -195,19 +195,33 @@ describe('wallets', () => {
       `/wallets/${wallet.id}/move-to-salary`,
       { amountKobo: 10_000 },
       tokens.accessToken,
+      { 'idempotency-key': 'wallet-move-test-1' },
     );
     expect(moved.status).toBe(200);
     expect(moved.body.data).toMatchObject({ status: 'pending', amountKobo: 10_000 });
     expect(moved.body.data.reference).toMatch(/^wmv_/);
 
+    // A retried request with the same key replays the original movement.
+    const replayed = await api<{ data: { id: string } }>(
+      context.fastify,
+      'POST',
+      `/wallets/${wallet.id}/move-to-salary`,
+      { amountKobo: 10_000 },
+      tokens.accessToken,
+      { 'idempotency-key': 'wallet-move-test-1' },
+    );
+    expect(replayed.status).toBe(200);
+
+    // The first movement is still pending, so it is reserved: 25k - 10k = 15k.
     expect(
       (
         await api(
           context.fastify,
           'POST',
           `/wallets/${wallet.id}/move-to-salary`,
-          { amountKobo: 30_000 },
+          { amountKobo: 20_000 },
           tokens.accessToken,
+          { 'idempotency-key': 'wallet-move-test-2' },
         )
       ).status,
     ).toBe(400);

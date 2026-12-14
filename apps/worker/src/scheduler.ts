@@ -5,17 +5,10 @@ import type { MandateState } from '@paysplit/shared';
 import { CycleTransitionConflictError } from './cycle';
 import type { WorkerDeps } from './deps';
 import { executeCycle } from './executor';
+import { killSwitchEnabled } from './kill-switch';
 import { planCycle } from './planner';
 
-export const KILL_SWITCH_KEY = 'kill_switch';
-
-async function killSwitchEnabled(deps: WorkerDeps): Promise<boolean> {
-  // Raw SQL so the worker does not depend on a newly generated Prisma model.
-  const rows = await deps.prisma.$queryRaw<Array<{ value: unknown }>>`
-    SELECT "value" FROM "system_settings" WHERE "key" = ${KILL_SWITCH_KEY}
-  `;
-  return rows[0]?.value === true;
-}
+export { KILL_SWITCH_KEY } from './kill-switch';
 
 /**
  * Creates this period's cycle for every due user (D1) and plans it. Safe to

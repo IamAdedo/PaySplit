@@ -2,8 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -19,7 +17,7 @@ import type {
 
 import { PrismaService } from '../../prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { BREACHED_PASSWORD_CHECKER } from './auth.constants';
+import { BREACHED_PASSWORD_CHECKER, OTP_TTL_MS } from './auth.constants';
 import type { BreachedPasswordChecker } from './auth.constants';
 import { OtpService } from './otp.service';
 import { PasswordService } from './password.service';
@@ -106,16 +104,22 @@ export class AuthService {
   async resendOtp(email: string): Promise<{ expiresAt: Date }> {
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user) {
-      throw new BadRequestException('no account for this email');
+      // Same shape and status as a real account: never confirm existence.
+      return { expiresAt: new Date(Date.now() + OTP_TTL_MS) };
     }
-    const { expiresAt, code } = await this.otp.request(user.id, 'signup');
-    await this.notifications.notify({
-      userId: user.id,
-      template: 'otp_signup',
-      channels: ['email'],
-      data: { code, link: await this.verificationLink(user) },
-    });
-    return { expiresAt };
+    try {
+      const { expiresAt, code } = await this.otp.request(user.id, 'signup');
+      await this.notifications.notify({
+        userId: user.id,
+        template: 'otp_signup',
+        channels: ['email'],
+        data: { code, link: await this.verificationLink(user) },
+      });
+      return { expiresAt };
+    } catch {
+      // Rate-limited resends must not reveal that the account exists.
+      return { expiresAt: new Date(Date.now() + OTP_TTL_MS) };
+    }
   }
 
   /** Verifies the signup OTP and returns a short-lived token for setting the password. */
@@ -124,7 +128,7 @@ export class AuthService {
   ): Promise<{ setupToken: string; expiresInSeconds: number }> {
     const user = await this.prisma.user.findUnique({ where: { email: input.email } });
     if (!user) {
-      throw new BadRequestException('no account for this email');
+      throw new BadRequestException('Invalid verification code');
     }
     await this.otp.verify(user.id, 'signup', input.code);
     return this.tokens.issueSetupToken(user);
@@ -163,30 +167,19 @@ export class AuthService {
 
   async login(input: LoginInput): Promise<AuthResult> {
     const user = await this.prisma.user.findUnique({ where: { email: input.email } });
-    if (!user) {
+    // Always verify against a hash, even for an unknown email, so response
+    // time does not reveal whether the account exists.
+    const passwordHash = user?.passwordHash ?? (await this.dummyHash());
+    const valid = await this.passwords.verify(passwordHash, input.password);
+
+    if (!user || !user.passwordHash || !valid) {
+      if (user) {
+        await this.recordFailedLogin(user.id);
+      }
       throw new UnauthorizedException('invalid credentials');
     }
     if (user.lockedUntil && user.lockedUntil > new Date()) {
-      throw new HttpException('account locked, try again later', HttpStatus.LOCKED);
-    }
-
-    if (!user.passwordHash) {
-      // Signup completes only after the password is set; never reveal that the account exists.
-      throw new UnauthorizedException('invalid credentials');
-    }
-    const valid = await this.passwords.verify(user.passwordHash, input.password);
-    if (!valid) {
-      const attempts = user.failedLoginAttempts + 1;
-      await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginAttempts: attempts,
-          lockedUntil:
-            attempts >= MAX_LOGIN_ATTEMPTS
-              ? new Date(Date.now() + LOGIN_LOCK_MS)
-              : user.lockedUntil,
-        },
-      });
+      // Deliberately the same generic answer as a bad password.
       throw new UnauthorizedException('invalid credentials');
     }
 
@@ -205,6 +198,27 @@ export class AuthService {
         input.remember === false ? SESSION_REFRESH_TOKEN_TTL_MS : REFRESH_TOKEN_TTL_MS,
       ),
     };
+  }
+
+  private dummyHashPromise?: Promise<string>;
+
+  private dummyHash(): Promise<string> {
+    this.dummyHashPromise ??= this.passwords.hash('paysplit-dummy-password');
+    return this.dummyHashPromise;
+  }
+
+  private async recordFailedLogin(userId: string): Promise<void> {
+    // Atomic increment: parallel attempts cannot overwrite each other.
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { failedLoginAttempts: { increment: 1 } },
+    });
+    if (updated.failedLoginAttempts >= MAX_LOGIN_ATTEMPTS) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { lockedUntil: new Date(Date.now() + LOGIN_LOCK_MS) },
+      });
+    }
   }
 
   /** Starts a password reset without revealing whether the account exists. */

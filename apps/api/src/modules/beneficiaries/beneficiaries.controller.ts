@@ -17,6 +17,7 @@ import type { BeneficiaryCreateInput, BeneficiaryUpdateInput } from '@paysplit/s
 import { CurrentUser } from '../../common/current-user.decorator';
 import { JwtAuthGuard } from '../../common/jwt-auth.guard';
 import type { AccessTokenPayload } from '../../common/jwt-auth.guard';
+import { StepUpGuard } from '../../common/step-up.guard';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { BeneficiariesService } from './beneficiaries.service';
 
@@ -26,6 +27,7 @@ export class BeneficiariesController {
   constructor(@Inject(BeneficiariesService) private readonly beneficiaries: BeneficiariesService) {}
 
   @Post()
+  @UseGuards(StepUpGuard)
   async create(
     @CurrentUser() user: AccessTokenPayload,
     @Body(new ZodValidationPipe(beneficiaryCreateSchema)) body: BeneficiaryCreateInput,
@@ -44,6 +46,7 @@ export class BeneficiariesController {
   }
 
   @Patch(':id')
+  @UseGuards(StepUpGuard)
   async update(
     @CurrentUser() user: AccessTokenPayload,
     @Param('id') id: string,
@@ -54,6 +57,7 @@ export class BeneficiariesController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(StepUpGuard)
   async remove(@CurrentUser() user: AccessTokenPayload, @Param('id') id: string): Promise<void> {
     await this.beneficiaries.remove(user.sub, id);
   }

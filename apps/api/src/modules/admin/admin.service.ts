@@ -4,18 +4,24 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import type { Prisma } from '@prisma/client';
 import { FieldEncryption, verifyTotp } from '@paysplit/shared';
 import type { AdminLoginInput, AdminSalaryPayinInput } from '@paysplit/shared';
 import { randomUUID } from 'node:crypto';
 
+import { killSwitchEnabled } from '../../common/kill-switch';
 import { PrismaService } from '../../prisma.service';
 import { PasswordService } from '../auth/password.service';
 import { adminJwtSecret } from './admin.guard';
 
 export const ADMIN_TOKEN_TTL_SECONDS = 15 * 60;
+export const MAX_ADMIN_LOGIN_ATTEMPTS = 5;
+export const ADMIN_LOGIN_LOCK_MS = 15 * 60 * 1000;
+const TOTP_STEP_SECONDS = 30;
 
 @Injectable()
 export class AdminService {
@@ -27,20 +33,51 @@ export class AdminService {
   ) {}
 
   /** Admin login: password + TOTP (MFA), per S10. */
-  async login(input: AdminLoginInput): Promise<{
+  async login(
+    input: AdminLoginInput,
+    ip?: string,
+  ): Promise<{
     accessToken: string;
     role: string;
     expiresInSeconds: number;
   }> {
+    const nowMs = Date.now();
     const admin = await this.prisma.adminUser.findUnique({ where: { email: input.email } });
-    if (!admin || !admin.passwordHash || !admin.mfaSecretEnc) {
+    if (admin?.lockedUntil && admin.lockedUntil.getTime() > nowMs) {
+      await this.auditAdminLogin('admin.login_blocked', admin.id, { email: input.email, ip });
       throw new UnauthorizedException('invalid credentials');
     }
-    if (!(await this.passwords.verify(admin.passwordHash, input.password))) {
+
+    // Always pay the password-verification cost, even for an unknown email.
+    const passwordValid = admin?.passwordHash
+      ? await this.passwords.verify(admin.passwordHash, input.password)
+      : await this.verifyDummyPassword(input.password);
+    const secret = admin?.mfaSecretEnc ? this.encryption.decrypt(admin.mfaSecretEnc) : undefined;
+    // window 0: a code from an older step is never accepted.
+    const totpValid = secret ? verifyTotp(secret, input.totp, nowMs, 0) : false;
+
+    if (!admin || !passwordValid || !totpValid) {
+      if (admin) {
+        await this.recordFailedAdminLogin(admin.id, input.email, ip);
+      }
       throw new UnauthorizedException('invalid credentials');
     }
-    const secret = this.encryption.decrypt(admin.mfaSecretEnc);
-    if (!verifyTotp(secret, input.totp, Date.now())) {
+
+    // One code, one login: the step is claimed atomically so a replayed TOTP
+    // (including parallel requests) can never mint a second session.
+    const step = Math.floor(nowMs / 1000 / TOTP_STEP_SECONDS);
+    const claimed = await this.prisma.adminUser.updateMany({
+      where: {
+        id: admin.id,
+        OR: [{ lastTotpStep: null }, { lastTotpStep: { lt: step } }],
+      },
+      data: { lastTotpStep: step, failedLoginAttempts: 0, lockedUntil: null },
+    });
+    if (claimed.count !== 1) {
+      await this.auditAdminLogin('admin.login_totp_replayed', admin.id, {
+        email: input.email,
+        ip,
+      });
       throw new UnauthorizedException('invalid credentials');
     }
 
@@ -48,16 +85,52 @@ export class AdminService {
       { sub: admin.id, role: admin.role, purpose: 'admin' },
       { secret: adminJwtSecret(), expiresIn: ADMIN_TOKEN_TTL_SECONDS },
     );
+    await this.auditAdminLogin('admin.login', admin.id, { email: input.email, ip });
+    return { accessToken, role: admin.role, expiresInSeconds: ADMIN_TOKEN_TTL_SECONDS };
+  }
+
+  private dummyHashPromise?: Promise<string>;
+
+  /** Verifies against a throwaway hash so unknown emails cost the same time. */
+  private async verifyDummyPassword(password: string): Promise<boolean> {
+    this.dummyHashPromise ??= this.passwords.hash('paysplit-dummy-password');
+    return this.passwords.verify(await this.dummyHashPromise, password);
+  }
+
+  private async recordFailedAdminLogin(adminId: string, email: string, ip?: string): Promise<void> {
+    // Atomic increment: parallel attempts cannot lose each other's writes.
+    const updated = await this.prisma.adminUser.update({
+      where: { id: adminId },
+      data: { failedLoginAttempts: { increment: 1 } },
+    });
+    if (updated.failedLoginAttempts >= MAX_ADMIN_LOGIN_ATTEMPTS) {
+      await this.prisma.adminUser.update({
+        where: { id: adminId },
+        data: { lockedUntil: new Date(Date.now() + ADMIN_LOGIN_LOCK_MS) },
+      });
+    }
+    await this.auditAdminLogin('admin.login_failed', adminId, {
+      email,
+      ip,
+      attempts: updated.failedLoginAttempts,
+    });
+  }
+
+  private async auditAdminLogin(
+    action: string,
+    adminId: string,
+    after: Prisma.InputJsonObject,
+  ): Promise<void> {
     await this.prisma.auditLog.create({
       data: {
         actorType: 'admin',
-        actorId: admin.id,
-        action: 'admin.login',
+        actorId: adminId,
+        action,
         entity: 'admin_user',
-        entityId: admin.id,
+        entityId: adminId,
+        after,
       },
     });
-    return { accessToken, role: admin.role, expiresInSeconds: ADMIN_TOKEN_TTL_SECONDS };
   }
 
   async listUsers() {
@@ -231,6 +304,9 @@ export class AdminService {
     const user = await this.prisma.user.findUnique({ where: { id: input.userId } });
     if (!user) {
       throw new NotFoundException('user not found');
+    }
+    if (await killSwitchEnabled(this.prisma)) {
+      throw new ServiceUnavailableException('money movement is temporarily paused');
     }
     if (user.kycStatus !== 'verified') {
       throw new BadRequestException('user is not KYC verified');

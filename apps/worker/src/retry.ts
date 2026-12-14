@@ -2,7 +2,9 @@ import { postPayoutRefund } from '@paysplit/ledger';
 
 import { settleCycle, completePayout, dispatchPayout } from './executor';
 import type { WorkerDeps } from './deps';
+import { killSwitchEnabled } from './kill-switch';
 import { postLedger } from './ledger-posting';
+import { recoverUnfinishedSplits } from './split-executor';
 
 /** Failed payouts retry for 24 hours before being refunded (D5). */
 export const RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -15,6 +17,9 @@ export const RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
 export async function processFailedPayouts(
   deps: WorkerDeps,
 ): Promise<{ retried: number; refunded: number; reconciled: number }> {
+  if (await killSwitchEnabled(deps)) {
+    return { retried: 0, refunded: 0, reconciled: 0 };
+  }
   let retried = 0;
   let refunded = 0;
   let reconciled = 0;
@@ -53,6 +58,10 @@ export async function processFailedPayouts(
   for (const payout of refundDue) {
     await refundPayout(deps, payout.id);
   }
+
+  // Split transfers have their own retry path: failed or pending beneficiary
+  // transfers are re-checked with the provider and posted when they succeed.
+  reconciled += await recoverUnfinishedSplits(deps);
 
   return { retried, refunded, reconciled };
 }

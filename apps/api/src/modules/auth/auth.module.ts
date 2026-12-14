@@ -39,6 +39,14 @@ import { MeController } from './me.controller';
     { provide: OTP_CODE_GENERATOR, useValue: defaultOtpCodeGenerator },
     { provide: BREACHED_PASSWORD_CHECKER, useClass: StaticBreachedPasswordChecker },
   ],
-  exports: [AuthService, JwtAuthGuard, StepUpGuard, PasswordService, JwtModule],
+  exports: [
+    AuthService,
+    JwtAuthGuard,
+    StepUpGuard,
+    PasswordService,
+    JwtModule,
+    RateLimiter,
+    AuthRateLimitGuard,
+  ],
 })
 export class AuthModule {}

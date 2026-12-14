@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+
 import { paystackLegacySignature, paystackTimestampedSignature } from '@paysplit/providers';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -6,6 +8,7 @@ import type { TestContext } from './test-app';
 
 const PAYSTACK_SECRET = 'test-paystack-webhook-secret';
 const MONO_SECRET = 'test-mono-webhook-secret';
+const DOJAH_SECRET = 'test-dojah-webhook-secret';
 
 let context: TestContext;
 
@@ -45,6 +48,26 @@ async function sendMono(
 
 function timestamped(rawBody: string): string {
   return paystackTimestampedSignature(rawBody, PAYSTACK_SECRET, Math.floor(Date.now() / 1000));
+}
+
+async function sendDojah(
+  rawBody: string,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; body?: Receipt }> {
+  const response = await context.fastify.inject({
+    method: 'POST',
+    url: '/v1/webhooks/dojah',
+    payload: rawBody,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
+  return {
+    status: response.statusCode,
+    body: response.body ? (JSON.parse(response.body) as Receipt) : undefined,
+  };
+}
+
+function dojahSignature(rawBody: string): string {
+  return createHmac('sha256', DOJAH_SECRET).update(rawBody).digest('hex');
 }
 
 beforeAll(async () => {
@@ -164,5 +187,107 @@ describe('Mono webhook receiver (§11.2)', () => {
     const duplicate = await sendMono(rawBody, { 'mono-webhook-secret': MONO_SECRET });
     expect(duplicate.body?.data).toEqual({ received: true, duplicate: true });
     expect(await context.prisma.providerEvent.count()).toBe(1);
+  });
+});
+
+describe('Dojah webhook receiver (KYC result)', () => {
+  async function seedVerification(reference: string) {
+    const user = await context.prisma.user.create({
+      data: {
+        email: `${reference}@example.test`,
+        passwordHash: 'hash',
+        status: 'active',
+        kycStatus: 'in_review',
+      },
+    });
+    await context.prisma.verification.create({
+      data: {
+        userId: user.id,
+        provider: 'dojah',
+        reference,
+        identifierType: 'bvn',
+        identifierHash: 'hash',
+        status: 'in_review',
+      },
+    });
+    return { user };
+  }
+
+  const payloadFor = (reference: string) =>
+    JSON.stringify({
+      event: 'kyc.completed',
+      metadata: { reference },
+      verification_status: 'completed',
+      data: { id: { status: true }, liveness: { status: true } },
+    });
+
+  it('applies the KYC result and deduplicates by provider reference', async () => {
+    const { user } = await seedVerification('kyc_ref_1');
+    const rawBody = payloadFor('kyc_ref_1');
+    const response = await sendDojah(rawBody, { 'x-dojah-signature': dojahSignature(rawBody) });
+    expect(response.status).toBe(200);
+    expect(response.body?.data).toEqual({ received: true, duplicate: false });
+
+    const stored = await context.prisma.verification.findUniqueOrThrow({
+      where: { reference: 'kyc_ref_1' },
+    });
+    expect(stored.status).toBe('approved');
+    expect(
+      (await context.prisma.user.findUniqueOrThrow({ where: { id: user.id } })).kycStatus,
+    ).toBe('verified');
+
+    const event = await context.prisma.providerEvent.findFirstOrThrow({
+      where: { provider: 'dojah' },
+    });
+    expect(event.eventId).toBe('kyc.completed:kyc_ref_1');
+    expect(event.processedAt).not.toBeNull();
+
+    const duplicate = await sendDojah(rawBody, {
+      'x-dojah-signature': dojahSignature(rawBody),
+    });
+    expect(duplicate.body?.data).toEqual({ received: true, duplicate: true });
+  });
+
+  it('re-applies a stored-but-unprocessed event on provider retry', async () => {
+    const { user } = await seedVerification('kyc_ref_2');
+    // Simulates a delivery that stored the event and then crashed before
+    // applying the KYC result.
+    await context.prisma.providerEvent.create({
+      data: {
+        provider: 'dojah',
+        eventId: 'kyc.completed:kyc_ref_2',
+        eventType: 'kyc.completed',
+        payload: {},
+        signatureValid: true,
+        processedAt: null,
+      },
+    });
+
+    const rawBody = payloadFor('kyc_ref_2');
+    const retry = await sendDojah(rawBody, { 'x-dojah-signature': dojahSignature(rawBody) });
+    expect(retry.status).toBe(200);
+    expect(retry.body?.data).toEqual({ received: true, duplicate: true });
+    expect(
+      (
+        await context.prisma.verification.findUniqueOrThrow({
+          where: { reference: 'kyc_ref_2' },
+        })
+      ).status,
+    ).toBe('approved');
+    expect(
+      (await context.prisma.user.findUniqueOrThrow({ where: { id: user.id } })).kycStatus,
+    ).toBe('verified');
+    expect(
+      (
+        await context.prisma.providerEvent.findFirstOrThrow({
+          where: { eventId: 'kyc.completed:kyc_ref_2' },
+        })
+      ).processedAt,
+    ).not.toBeNull();
+  });
+
+  it('rejects an unsigned delivery', async () => {
+    const rawBody = payloadFor('kyc_ref_3');
+    expect((await sendDojah(rawBody)).status).toBe(401);
   });
 });

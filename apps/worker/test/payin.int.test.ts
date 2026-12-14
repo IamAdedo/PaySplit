@@ -122,4 +122,49 @@ describe('salary pay-in processing (PRD v2 §6.3, §6.6)', () => {
     expect(await prisma.splitExecution.count()).toBe(1);
     expect(await prisma.ledgerTransaction.count({ where: { kind: 'salary_receipt' } })).toBe(1);
   });
+
+  it('resumes a confirmed pay-in whose split never ran', async () => {
+    const { payin } = await seedPayinContext();
+    // Simulates a crash after confirmation (salary receipt already committed)
+    // and before executeSplit.
+    await prisma.adminSalaryPayin.update({
+      where: { id: payin.id },
+      data: { status: 'confirmed', providerRef: 'prov_resume' },
+    });
+    const provider = await prisma.ledgerAccount.upsert({
+      where: { code: 'provider:balance' },
+      update: {},
+      create: { code: 'provider:balance', kind: 'asset' },
+    });
+    const income = await prisma.ledgerAccount.upsert({
+      where: { code: 'income:salary' },
+      update: {},
+      create: { code: 'income:salary', kind: 'asset' },
+    });
+    await prisma.ledgerTransaction.create({
+      data: {
+        kind: 'salary_receipt',
+        idempotencyKey: `payin:${payin.id}`,
+        entries: {
+          create: [
+            { accountId: provider.id, amountKobo: 60_000_000n },
+            { accountId: income.id, amountKobo: -60_000_000n },
+          ],
+        },
+      },
+    });
+
+    expect(await processPendingSalaryPayins(deps)).toEqual({ processed: 1 });
+    const updated = await prisma.adminSalaryPayin.findUniqueOrThrow({ where: { id: payin.id } });
+    expect(updated.executionId).toBeTruthy();
+    expect(await prisma.splitExecution.count()).toBe(1);
+  });
+
+  it('honours the global kill switch', async () => {
+    await seedPayinContext();
+    await prisma.systemSetting.create({ data: { key: 'kill_switch', value: true } });
+
+    expect(await processPendingSalaryPayins(deps)).toEqual({ processed: 0 });
+    expect(await prisma.splitExecution.count()).toBe(0);
+  });
 });

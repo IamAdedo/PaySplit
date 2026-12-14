@@ -170,6 +170,45 @@ describe('admin login (S10)', () => {
     ).toBe(1);
   });
 
+  it('rejects a replayed TOTP code', async () => {
+    const totp = totpCode(totpSecret, Date.now());
+    const body = { email: 'admin@example.test', password: 'admin-password', totp };
+    expect((await api(context.fastify, 'POST', '/admin/auth/login', body)).status).toBe(200);
+    // Same code, same step: the second login must not mint another session.
+    expect((await api(context.fastify, 'POST', '/admin/auth/login', body)).status).toBe(401);
+  });
+
+  it('locks the admin account after 5 failed attempts and audits them', async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect(
+        (
+          await api(context.fastify, 'POST', '/admin/auth/login', {
+            email: 'admin@example.test',
+            password: 'wrong-password',
+            totp: totpCode(totpSecret, Date.now()),
+          })
+        ).status,
+      ).toBe(401);
+    }
+    const stored = await context.prisma.adminUser.findUniqueOrThrow({ where: { id: adminId } });
+    expect(stored.lockedUntil).not.toBeNull();
+    expect(await context.prisma.auditLog.count({ where: { action: 'admin.login_failed' } })).toBe(
+      5,
+    );
+
+    // Even the right credentials are refused while locked, with the same
+    // generic answer as a bad password.
+    expect(
+      (
+        await api(context.fastify, 'POST', '/admin/auth/login', {
+          email: 'admin@example.test',
+          password: 'admin-password',
+          totp: totpCode(totpSecret, Date.now()),
+        })
+      ).status,
+    ).toBe(401);
+  });
+
   it('rejects wrong password, wrong TOTP and unknown email', async () => {
     const attempts = [
       { email: 'admin@example.test', password: 'wrong', totp: totpCode(totpSecret, Date.now()) },

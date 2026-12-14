@@ -3,6 +3,7 @@ import { postPayoutReversal } from '@paysplit/ledger';
 import { completePayout, settleCycle } from './executor';
 import type { WorkerDeps } from './deps';
 import { postLedger } from './ledger-posting';
+import { recoverUnfinishedSplits } from './split-executor';
 
 export type ReconciliationReport = {
   payoutsChecked: number;
@@ -92,6 +93,9 @@ export async function reconcileDaily(deps: WorkerDeps): Promise<ReconciliationRe
       );
     }
   }
+
+  // Split transfers that never reached a final state are retried/reconciled.
+  discrepancies += await recoverUnfinishedSplits(deps);
 
   return { payoutsChecked, cyclesChecked, discrepancies };
 }

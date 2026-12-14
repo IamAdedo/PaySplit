@@ -2,16 +2,17 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { StepUpPrompt } from '@/components/step-up-prompt';
 import { Avatar } from '@/components/ui/avatar';
 import { PaySplitLogo } from '@/components/ui/pay-split-logo';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle';
 import { SignOutDialog } from '@/features/auth/sign-out-dialog';
 import { NotificationsMenu } from '@/features/notifications/components/NotificationsMenu';
 import { AccountDetailsDialog } from '@/features/salary-account/components/AccountDetailsDialog';
-import { api, tokenStorage } from '@/lib/api';
+import { api, settleStepUp, STEP_UP_REQUIRED_EVENT, tokenStorage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 export type AppNavKey = 'dashboard' | 'transactions' | 'wallet' | 'split-rules';
@@ -42,6 +43,15 @@ export function AppShell({ children, fullBleed = false, active }: AppShellProps)
   const tokens = tokenStorage.get();
   const accessToken = tokens?.accessToken ?? '';
   const [dialog, setDialog] = useState<'account' | 'sign-out' | null>(null);
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+
+  // The API asks for a fresh OTP on sensitive actions; the request layer
+  // pauses and this prompt resumes it once verified.
+  useEffect(() => {
+    const onStepUpRequired = () => setStepUpOpen(true);
+    window.addEventListener(STEP_UP_REQUIRED_EVENT, onStepUpRequired);
+    return () => window.removeEventListener(STEP_UP_REQUIRED_EVENT, onStepUpRequired);
+  }, []);
 
   const me = useQuery({
     queryKey: ['me'],
@@ -178,6 +188,29 @@ export function AppShell({ children, fullBleed = false, active }: AppShellProps)
         />
       )}
       {dialog === 'sign-out' && <SignOutDialog onClose={() => setDialog(null)} />}
+
+      {stepUpOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm this action"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
+          <div className="w-full max-w-md rounded-xl bg-surface p-4 shadow-xl">
+            <StepUpPrompt
+              accessToken={accessToken}
+              onVerified={() => {
+                setStepUpOpen(false);
+                settleStepUp(true);
+              }}
+              onCancel={() => {
+                setStepUpOpen(false);
+                settleStepUp(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

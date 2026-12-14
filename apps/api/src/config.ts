@@ -56,6 +56,11 @@ export function validateEnv(source: NodeJS.ProcessEnv = process.env): Env {
     if (missing.length > 0) {
       throw new Error(`Missing required production environment variables: ${missing.join(', ')}`);
     }
+    if (parsed.data.PROVIDER_MODE !== 'real') {
+      throw new Error(
+        'PROVIDER_MODE must be "real" in production: the fake provider is not allowed',
+      );
+    }
   }
 
   return parsed.data;

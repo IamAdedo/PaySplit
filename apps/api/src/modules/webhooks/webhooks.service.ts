@@ -72,7 +72,9 @@ export class WebhooksService {
 
   /**
    * Verifies and stores a Dojah webhook (ID / liveness widget result), then
-   * finalizes the matching verification. Unmatched events stay stored.
+   * finalizes the matching verification. The stored event is marked processed
+   * only after the result is applied: if applying fails, the provider's retry
+   * is not treated as a finished duplicate and the KYC result is not lost.
    */
   async handleDojah(input: {
     rawBody?: Buffer;
@@ -95,26 +97,45 @@ export class WebhooksService {
     }
 
     const payload = this.parse(input.rawBody);
-    const receipt = await this.store('dojah', this.eventType(payload), payload, input.rawBody);
-    if (!receipt.duplicate) {
-      await this.applyDojahResult(payload);
-    }
+    const reference = this.dojahReference(payload);
+    // Deduplicate on the provider's reference, not on the raw bytes: a retry
+    // may serialize the same result differently but is the same event.
+    const eventId = reference
+      ? `${this.eventType(payload)}:${reference}`
+      : createHash('sha256').update(input.rawBody).digest('hex');
+    const receipt = await this.store(
+      'dojah',
+      this.eventType(payload),
+      payload,
+      input.rawBody,
+      eventId,
+    );
+
+    // Apply even on a duplicate: an earlier delivery may have stored the event
+    // and crashed before applying it.
+    await this.applyDojahResult(payload);
+    await this.prisma.providerEvent.updateMany({
+      where: { provider: 'dojah', eventId, processedAt: null },
+      data: { processedAt: new Date() },
+    });
     return receipt;
   }
 
-  private async applyDojahResult(payload: Record<string, unknown>): Promise<void> {
+  private dojahReference(payload: Record<string, unknown>): string | undefined {
     const metadata = payload.metadata as { reference?: unknown } | undefined;
-    const reference =
-      typeof metadata?.reference === 'string' && metadata.reference
-        ? metadata.reference
-        : typeof payload.reference_id === 'string'
-          ? payload.reference_id
-          : undefined;
+    if (typeof metadata?.reference === 'string' && metadata.reference) {
+      return metadata.reference;
+    }
+    return typeof payload.reference_id === 'string' ? payload.reference_id : undefined;
+  }
+
+  private async applyDojahResult(payload: Record<string, unknown>): Promise<void> {
+    const reference = this.dojahReference(payload);
     if (!reference) {
       return;
     }
     const verification = await this.prisma.verification.findFirst({ where: { reference } });
-    if (!verification || verification.status !== 'in_review') {
+    if (!verification) {
       return;
     }
     const outcome = dojahOutcome(payload);
@@ -123,13 +144,17 @@ export class WebhooksService {
     }
     const approved = outcome === 'approved';
     await this.prisma.$transaction(async (tx) => {
-      await tx.verification.update({
-        where: { id: verification.id },
+      // Conditional update: a concurrent delivery can apply the result once.
+      const updated = await tx.verification.updateMany({
+        where: { id: verification.id, status: 'in_review' },
         data: {
           status: outcome === 'in_review' ? 'in_review' : approved ? 'approved' : 'rejected',
           livenessStatus: outcome,
         },
       });
+      if (updated.count !== 1) {
+        return;
+      }
       await tx.user.update({
         where: { id: verification.userId },
         data: {
@@ -200,10 +225,11 @@ export class WebhooksService {
     eventType: string,
     payload: Record<string, unknown>,
     rawBody: Buffer,
+    eventId = createHash('sha256').update(rawBody).digest('hex'),
   ): Promise<WebhookReceipt> {
-    // Providers do not guarantee a per-delivery event id, so the exact raw
+    // Providers do not always guarantee a per-delivery event id; when they do
+    // (Dojah's reference) the caller passes it in. Otherwise the exact raw
     // bytes are the deduplication identity: a retried webhook is byte-equal.
-    const eventId = createHash('sha256').update(rawBody).digest('hex');
     try {
       await this.prisma.providerEvent.create({
         data: {
