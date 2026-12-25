@@ -1,0 +1,102 @@
+name: Redis keepalive
+
+# Touches the free Vercel Redis store (paysplit-redis) every 5 days so it is
+# not deleted for inactivity. Canonical project env name: REDIS_URL
+# (on Vercel the integration provides the same value as PAYSPLIT_REDIS_URL;
+# see apps/api/src/env-aliases.ts).
+on:
+  schedule:
+    - cron: '0 0 */5 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: SET keepalive (reset inactivity timer)
+        env:
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+        run: |
+          node <<'NODE_EOF'
+          const net = require('node:net');
+          const tls = require('node:tls');
+
+          const urlStr = process.env.REDIS_URL;
+          if (!urlStr) {
+            console.error('REDIS_URL secret is not set');
+            process.exit(1);
+          }
+          const u = new URL(urlStr);
+          const secure = u.protocol === 'rediss:';
+          const host = u.hostname;
+          const port = Number(u.port || 6379);
+
+          const enc = (args) =>
+            '*' + args.length + '\r\n' +
+            args.map((a) => { a = String(a); return '$' + Buffer.byteLength(a) + '\r\n' + a + '\r\n'; }).join('');
+
+          let buf = '';
+          const waiters = [];
+          function pump() {
+            for (;;) {
+              if (buf[0] === '+' || buf[0] === '-' || buf[0] === ':') {
+                const i = buf.indexOf('\r\n');
+                if (i < 0) return;
+                const r = buf.slice(0, i); buf = buf.slice(i + 2);
+                if (waiters.length) waiters.shift()(r);
+              } else if (buf[0] === '$') {
+                const i = buf.indexOf('\r\n');
+                if (i < 0) return;
+                const len = parseInt(buf.slice(1, i), 10);
+                if (len < 0) { buf = buf.slice(i + 2); if (waiters.length) waiters.shift()(null); continue; }
+                if (buf.length < i + 2 + len + 2) return;
+                const r = buf.slice(i + 2, i + 2 + len); buf = buf.slice(i + 2 + len + 2);
+                if (waiters.length) waiters.shift()(r);
+              } else if (buf[0] === '*') {
+                const i = buf.indexOf('\r\n');
+                if (i < 0) return;
+                const n = parseInt(buf.slice(1, i), 10);
+                if (buf.length < i + 2 + n * 3) return;
+                const r = buf.slice(i + 2); buf = '';
+                if (waiters.length) waiters.shift()(r);
+              } else return;
+            }
+          }
+          const readReply = () => new Promise((res) => { waiters.push(res); pump(); });
+
+          const sock = secure ? tls.connect({ host, port, servername: host }) : net.connect({ host, port });
+          const timer = setTimeout(() => { console.error('timeout'); process.exit(1); }, 10000);
+          const cmd = async (args) => { sock.write(enc(args)); return readReply(); };
+
+          (async () => {
+            await new Promise((res, rej) => {
+              sock.once('error', rej);
+              sock.once(secure ? 'secureConnect' : 'connect', res);
+            });
+            sock.on('data', (d) => { buf += d.toString(); pump(); });
+            sock.on('error', (e) => { console.error('error: ' + e.message); process.exit(1); });
+
+            const user = decodeURIComponent(u.username || '');
+            const pass = decodeURIComponent(u.password || '');
+            if (pass) {
+              const r = await cmd(user && user !== 'default' ? ['AUTH', user, pass] : ['AUTH', pass]);
+              if (r !== '+OK') throw new Error('AUTH failed: ' + r);
+            }
+            const set = await cmd(['SET', 'keepalive', '1', 'EX', '60']);
+            console.log('SET keepalive 1 EX 60 -> ' + set);
+            if (set !== '+OK') process.exit(1);
+            const get = await cmd(['GET', 'keepalive']);
+            console.log('GET keepalive -> ' + get);
+            clearTimeout(timer);
+            sock.end();
+            process.exit(0);
+          })().catch((e) => { console.error(e.message); process.exit(1); });
+          NODE_EOF
